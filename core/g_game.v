@@ -452,9 +452,12 @@ fn g_add_mouse(mut cmd TicCmd) {
 pub fn g_ticker() {
 	oldgamestate = gamestate
 	// Process deferred actions and player reborns before ticking the world.
+	// Only a player who died has a body: one the level never spawned (a map
+	// without a start) must not reload the level every tic.
 	for i in 0 .. maxplayers {
 		if i < playeringame.len && playeringame[i] && i < players.len {
-			if players[i].playerstate == .reborn && gamestate == .level {
+			if players[i].playerstate == .reborn && gamestate == .level
+				&& players[i].mo != unsafe { nil } {
 				g_do_reborn(i)
 			}
 		}

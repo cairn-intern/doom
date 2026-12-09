@@ -378,3 +378,15 @@ fn test_save_and_load_keep_the_kit() {
 	assert players[0].ammo[int(AmmoType.shell)] == 12
 	assert players[0].armorpoints == 40
 }
+
+// A map without a player start leaves the player unspawned in the reborn
+// state; that must not reload the level every tic.
+fn test_missing_player_start_does_not_reload_forever() {
+	game_start()
+	p_remove_mobj(players[0].mo)
+	players[0].mo = unsafe { nil }
+	players[0].playerstate = .reborn
+	setups := level_setup_count
+	game_tics(3, 0)
+	assert level_setup_count == setups
+}

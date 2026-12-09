@@ -75,6 +75,9 @@ pub fn p_setup_level(episode int, mapnum int, playermask int, skill int) {
 	p_group_lines()
 	// Things need the finished sectors, so they come last.
 	p_load_things(map_base + 1)   // ML_THINGS
+	if playeringame[0] && players[0].mo == unsafe { nil } {
+		eprintln('p_setup_level: ${lumpname} has no player 1 start')
+	}
 	// set up world state
 	p_spawn_specials()
 
