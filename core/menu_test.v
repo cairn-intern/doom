@@ -85,7 +85,9 @@ fn joy_use_layout(codes []u16) {
 
 // Holds or lets go of the button with this key code.
 fn joy_hold(code int, down bool) {
-	joy_buttons[joy_codes.index(u16(code))] = down
+	slot := joy_codes.index(u16(code))
+	assert slot >= 0, 'the layout has no button with code 0x${code:x}'
+	joy_buttons[slot] = down
 }
 
 fn joy_set_button(code int, down bool) {
