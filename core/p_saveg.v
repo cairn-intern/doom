@@ -171,7 +171,64 @@ pub fn p_save_game(description string) []u8 {
 		w.int(i)
 	}
 	w.int(braintargeton)
+	p_archive_run_order(mut w, live)
 	return w.buf
+}
+
+// Things and specials are saved as two lists, but they run in one order,
+// which decides who draws each random number. The save ends with that
+// order: for each live thinker, oldest first, 0 for a thing and 1 for a
+// special. Saves made before it was added load with things first.
+fn p_archive_run_order(mut w SaveWriter, live []&Mobj) {
+	mut order := []int{}
+	mut i := 0
+	mut j := 0
+	for i < live.len || j < specials.len {
+		if j < specials.len && specials[j].removed {
+			j++
+		} else if j >= specials.len || (i < live.len && live[i].seq < specials[j].seq) {
+			order << 0
+			i++
+		} else {
+			order << 1
+			j++
+		}
+	}
+	w.int(order.len)
+	for k in order {
+		w.int(k)
+	}
+}
+
+fn p_unarchive_run_order(mut r SaveReader) ! {
+	if r.pos >= r.buf.len {
+		return
+	}
+	n := r.int()
+	if r.bad || n != mobjs.len + specials.len {
+		return error('damaged save')
+	}
+	mut i := 0
+	mut j := 0
+	for _ in 0 .. n {
+		k := r.int()
+		thinker_seq++
+		if k == 0 && i < mobjs.len {
+			unsafe {
+				mobjs[i].seq = thinker_seq
+			}
+			i++
+		} else if k == 1 && j < specials.len {
+			mut sp := specials[j]
+			sp.seq = thinker_seq
+			j++
+		} else {
+			return error('damaged save')
+		}
+	}
+	if r.bad {
+		return error('damaged save')
+	}
 }
 
 fn p_archive_world(mut w SaveWriter) {
@@ -524,6 +581,7 @@ fn p_load_level_state(mut r SaveReader) ! {
 	if r.bad {
 		return error('damaged save')
 	}
+	p_unarchive_run_order(mut r)!
 }
 
 fn p_unarchive_world(mut r SaveReader) ! {

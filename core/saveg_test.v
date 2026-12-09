@@ -242,3 +242,37 @@ fn test_removed_brain_target_still_loads() {
 	p_load_game(p_save_game('brain')) or { assert false, err.msg() }
 	assert braintargets.len == 0
 }
+
+// Things and specials run in the order they were made, and a load keeps it,
+// so a thing made after a light still runs after it.
+fn test_load_keeps_the_run_order() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	p_spawn_mobj(players[0].mo.x, players[0].mo.y, 0, .mt_possessed)
+	p_spawn_light_flash(mut sectors[0])
+	want := saveg_run_order()
+	assert want.contains('sm'), want
+	p_load_game(p_save_game('order')) or { assert false, err.msg() }
+	assert saveg_run_order() == want
+}
+
+// Thing and special kinds, m and s, in the order they run.
+fn saveg_run_order() string {
+	mut s := ''
+	mut i := 0
+	mut j := 0
+	for i < mobjs.len || j < specials.len {
+		if j >= specials.len || (i < mobjs.len && mobjs[i].seq < specials[j].seq) {
+			if !mobjs[i].removed {
+				s += 'm'
+			}
+			i++
+		} else {
+			if !specials[j].removed {
+				s += 's'
+			}
+			j++
+		}
+	}
+	return s
+}
