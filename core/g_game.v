@@ -145,6 +145,8 @@ pub fn g_init_new(skill int, episode int, mapnum int) {
 	render_show_menu = false
 	usergame = true
 	demoplayback = false
+	// The player's own game ends the title loop.
+	advancedemo = false
 	p_init()
 	respawnmonsters = skill == sk_nightmare || respawnparm
 	m_clear_random()
@@ -349,6 +351,11 @@ pub fn g_ticker() {
 		}
 	}
 	g_handle_game_action()
+	// A paused game, the menu open over it included, stands still: a demo
+	// neither reads nor records the tic, and the title loop waits.
+	if paused {
+		return
+	}
 	// Hand each player the command built for this tic.
 	for i in 0 .. maxplayers {
 		if i < playeringame.len && playeringame[i] && i < netcmds.len && i < players.len {
@@ -360,9 +367,6 @@ pub fn g_ticker() {
 				g_write_demo_ticcmd(mut players[i].cmd)
 			}
 		}
-	}
-	if paused {
-		return
 	}
 	if demoplayback {
 		demo_tics++

@@ -23,7 +23,7 @@ fn d_net_run_tic(cmds []TicCmd, ingame []bool) {
 		}
 	}
 	netcmds_ptr = cmds.clone()
-	if advancedemo {
+	if advancedemo && !paused {
 		d_do_advance_demo()
 	}
 	g_ticker()

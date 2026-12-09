@@ -209,3 +209,64 @@ fn test_demo_game_is_not_saved_or_kept() {
 	}
 	assert false, 'a cut save loaded'
 }
+
+// The menu freezes the attract loop behind it, so the demo cannot run out
+// and move the loop on under a new game the player starts from the menu.
+fn test_menu_over_a_demo_freezes_it() {
+	demo_start('doom1.wad')
+	d_start_title()
+	for _ in 0 .. 175 {
+		demo_tic()
+	}
+	assert demoplayback
+	pos := demo_pos
+	m_start_control_panel()
+	// Longer than DEMO1 lasts.
+	for _ in 0 .. 5100 {
+		demo_tic()
+	}
+	assert demoplayback && demo_pos == pos && !advancedemo
+	g_defered_init_new(2, 1, 1)
+	m_close_control_panel()
+	for _ in 0 .. 35 * 10 {
+		demo_input(0)
+		demo_tic()
+	}
+	assert !demoplayback && gamestate == .level && gamemap == 1 && leveltime > 300
+	assert !menuactive
+}
+
+// Tics spent in the menu are not recorded, so the demo plays back the game
+// as it went.
+fn test_menu_pause_is_not_recorded() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_record_demo(path, 2, 1, 1)
+	for i in 0 .. 100 {
+		demo_input(i)
+		demo_tic()
+	}
+	m_start_control_panel()
+	for _ in 0 .. 50 {
+		demo_tic()
+	}
+	m_close_control_panel()
+	for i in 100 .. 200 {
+		demo_input(i)
+		demo_tic()
+	}
+	want := demo_world()
+	g_check_demo_status()
+	data := os.read_bytes(path) or { panic(err) }
+	assert data.len == 13 + 4 * 200 + 1
+	g_defered_play_demo(path)
+	d_handle_game_action()
+	for _ in 0 .. 200 {
+		netcmds[0] = TicCmd{}
+		demo_tic()
+	}
+	assert demo_world() == want
+}
