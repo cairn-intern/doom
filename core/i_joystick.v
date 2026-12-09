@@ -271,7 +271,9 @@ const joy_weapon_order = [WeaponType.fist, .chainsaw, .pistol, .shotgun, .supers
 
 // Asks for the next (dir 1) or previous (dir -1) weapon the player owns. A
 // request is a 3 bit slot, so the super shotgun is asked for as the shotgun,
-// which the player code turns into the super shotgun, as key 3 does.
+// which the player code turns into the super shotgun, as key 3 does. A step
+// whose request the player code would turn back into the weapon in hand (the
+// fist while holding the chainsaw) is passed over.
 fn joy_cycle_weapon(dir int) {
 	if consoleplayer < 0 || consoleplayer >= players.len {
 		return
@@ -281,8 +283,12 @@ fn joy_cycle_weapon(dir int) {
 	n := joy_weapon_order.len
 	for step in 1 .. n {
 		w := joy_weapon_order[(cur + dir * step + n * 2) % n]
-		if p.weaponowned[int(w)] != 0 {
-			weapon_request = if w == .supershotgun { int(WeaponType.shotgun) } else { int(w) }
+		if p.weaponowned[int(w)] == 0 {
+			continue
+		}
+		req := if w == .supershotgun { WeaponType.shotgun } else { w }
+		if p_weapon_for_request(p, req) != p.readyweapon {
+			weapon_request = int(req)
 			return
 		}
 	}

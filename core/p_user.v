@@ -117,19 +117,8 @@ fn p_death_think(mut player Player) {
 fn p_change_weapon(mut player Player) {
 	// The actual changing of the weapon is done when the weapon psprite can
 	// do it (read: not in the middle of an attack).
-	mut newweapon := unsafe { WeaponType((int(player.cmd.buttons) & bt_weaponmask) >> bt_weaponshift) }
-	owned := fn [player] (w WeaponType) bool {
-		return player.weaponowned[int(w)] != 0
-	}
-	if newweapon == .fist && owned(.chainsaw)
-		&& !(player.readyweapon == .chainsaw && player.powers[int(PowerType.strength)] != 0) {
-		newweapon = .chainsaw
-	}
-	if gamemode == .commercial && newweapon == .shotgun && owned(.supershotgun)
-		&& player.readyweapon != .supershotgun {
-		newweapon = .supershotgun
-	}
-	if owned(newweapon) && newweapon != player.readyweapon {
+	newweapon := p_weapon_for_request(player, unsafe { WeaponType((int(player.cmd.buttons) & bt_weaponmask) >> bt_weaponshift) })
+	if player.weaponowned[int(newweapon)] != 0 && newweapon != player.readyweapon {
 		// Do not go to plasma or BFG in shareware, even if cheated.
 		if (newweapon != .plasma && newweapon != .bfg) || gamemode != .shareware {
 			player.pendingweapon = newweapon
@@ -217,4 +206,22 @@ pub fn p_player_think(player &Player) {
 	} else {
 		p.fixedcolormap = 0
 	}
+}
+
+// The weapon a request for a slot gives: the fist slot gives the chainsaw
+// when the player has one (unless already holding it with berserk), and in
+// Doom II the shotgun slot gives the super shotgun unless already holding it.
+fn p_weapon_for_request(player &Player, requested WeaponType) WeaponType {
+	owned := fn [player] (w WeaponType) bool {
+		return player.weaponowned[int(w)] != 0
+	}
+	if requested == .fist && owned(.chainsaw)
+		&& !(player.readyweapon == .chainsaw && player.powers[int(PowerType.strength)] != 0) {
+		return .chainsaw
+	}
+	if gamemode == .commercial && requested == .shotgun && owned(.supershotgun)
+		&& player.readyweapon != .supershotgun {
+		return .supershotgun
+	}
+	return requested
 }

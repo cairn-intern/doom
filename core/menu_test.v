@@ -224,3 +224,20 @@ fn test_menu_select_is_not_a_use() {
 	assert again.buttons & 2 != 0
 	joy_clear()
 }
+
+// Stepping back from the chainsaw does not stick on it: the fist slot
+// gives the chainsaw back, so the step goes on to the next weapon down.
+fn test_controller_steps_back_from_the_chainsaw() {
+	menu_game_start('doom1.wad')
+	mut p := unsafe { &players[0] }
+	p.weaponowned[int(WeaponType.chainsaw)] = 1
+	p.readyweapon = .chainsaw
+	weapon_request = -1
+	joy_cycle_weapon(-1)
+	assert weapon_request != int(WeaponType.fist)
+	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p.pendingweapon = .nochange
+	p_change_weapon(mut p)
+	assert p.pendingweapon != .nochange && p.pendingweapon != .chainsaw
+	weapon_request = -1
+}
