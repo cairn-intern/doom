@@ -173,7 +173,7 @@ fn joy_event(value i16, kind u8, number u8) []u8 {
 
 fn test_controller_moves_turns_and_fires() {
 	joy_clear()
-	joy_read_codes(-1) // no device: the Xbox driver's order
+	assert !joy_read_codes(-1) // no device: the Xbox driver's order
 	// At rest, and inside the dead zone, nothing happens.
 	joy_apply_event(joy_event(-32767, joy_event_axis | 0x80, joy_axis_fire))
 	joy_apply_event(joy_event(5000, joy_event_axis, joy_axis_move_y))

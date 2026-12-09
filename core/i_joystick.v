@@ -106,8 +106,8 @@ fn joy_clear() {
 }
 
 // Learns from the driver which button number is which, or takes the Xbox
-// driver's order when it will not say.
-fn joy_read_codes(fd int) {
+// driver's order when it will not say. Returns whether the driver said.
+fn joy_read_codes(fd int) bool {
 	mut kmap := []u16{len: joy_kernel_button_map_len}
 	ok := C.ioctl(fd, joy_ioctl_button_map, kmap.data) >= 0
 	for i in 0 .. joy_max_buttons {
@@ -119,6 +119,7 @@ fn joy_read_codes(fd int) {
 			u16(0)
 		}
 	}
+	return ok
 }
 
 // Whether the button with this key code is held.
@@ -177,7 +178,9 @@ pub fn i_joystick_poll() {
 		}
 		// 'n' opens without blocking, so reads return at once when idle.
 		joy_file = os.open_file(path, 'rn') or { return }
-		joy_read_codes(joy_file.fd)
+		if !joy_read_codes(joy_file.fd) {
+			eprintln('joystick: ${path} gave no button map; using the Xbox button order')
+		}
 		joy_path = path
 	}
 	for {
