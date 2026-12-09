@@ -38,7 +38,7 @@ Controls: arrows or WASD to move and turn, Shift to run, Alt with left or right 
 
 Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafes, right stick turns, the d-pad moves and turns, the right trigger or bumper fires, the bottom face button is use, the top face button steps to the next weapon and the left bumper to the previous one. Start opens and closes the menu, where the d-pad or left stick moves, the bottom face button selects and the right one backs out. Back or Select toggles the automap. It can be plugged in while the game runs.
 
-Saves go to `~/.vdoom/`, eight slots named for the map and the time spent on it. A save holds the whole level as it stands: where you are, every monster and item, opened doors, moving lifts and lights, and everything you carry. Loading it carries on from that moment. Saves from earlier versions of this port, which kept only the kit, are not read.
+Saves go to `~/.vdoom/`, eight slots named for the map and the time spent on it. A save holds the whole level as it stands: where you are, every monster and item, opened doors, moving lifts and lights, and everything you carry. Loading it carries on from that moment. Saves from earlier versions of this port, which kept only the kit, are not read and show as UNREADABLE SAVE. A save that turns out damaged is refused with a message, and the game you were playing carries on.
 
 Sound effects and music play in window mode only. Music comes from a built-in FM synth that uses the WAD's own GENMIDI instruments, the way Doom's OPL music sounds, and plays both MUS (Doom) and MIDI (Freedoom) songs.
 
