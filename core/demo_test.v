@@ -304,3 +304,24 @@ fn test_title_loop_ignores_demo_files_in_the_folder() {
 	}
 	assert demoplayback && gamemap == 5 && demobuffer.len == 20118
 }
+
+// A save loaded just as a demo ends is kept: the title loop's next step,
+// already queued, does not replace it.
+fn test_save_loaded_as_a_demo_ends_is_kept() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_save_game_to(path, 'mine')
+	g_defered_play_demo('DEMO3')
+	d_handle_game_action()
+	for demoplayback {
+		demo_tic()
+	}
+	assert advancedemo
+	g_load_game(path)
+	assert gamestate == .level && gamemap == 1
+	demo_tic()
+	assert gamestate == .level && gamemap == 1 && !demoplayback
+}

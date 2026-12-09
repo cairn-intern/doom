@@ -477,6 +477,8 @@ pub fn p_load_game(data []u8) ! {
 		return err
 	}
 	demoplayback = false
+	// A title loop step queued as the demo ended would replace this game.
+	advancedemo = false
 	usergame = true
 	set_game_state(.level)
 }
