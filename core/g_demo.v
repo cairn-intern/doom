@@ -166,7 +166,9 @@ pub fn g_read_demo_ticcmd(mut cmd TicCmd) {
 // the game goes on as the demo will: the turn keeps only its high byte.
 pub fn g_write_demo_ticcmd(mut cmd TicCmd) {
 	start := demobuffer.len
-	demobuffer << u8(cmd.forwardmove)
+	// A forward move of -128 is the end marker's byte, so the recording
+	// keeps it one short. Normal input stays within -50 to 50.
+	demobuffer << u8(if cmd.forwardmove == -128 { i8(-127) } else { cmd.forwardmove })
 	demobuffer << u8(cmd.sidemove)
 	demobuffer << u8((int(cmd.angleturn) + 128) >> 8)
 	demobuffer << cmd.buttons

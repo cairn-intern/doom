@@ -325,3 +325,25 @@ fn test_save_loaded_as_a_demo_ends_is_kept() {
 	demo_tic()
 	assert gamestate == .level && gamemap == 1 && !demoplayback
 }
+
+// A forward move that would read as the end marker does not end the
+// recording.
+fn test_extreme_forward_move_does_not_end_a_recording() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_record_demo(path, 2, 1, 1)
+	for i in 0 .. 20 {
+		netcmds[0] = TicCmd{}
+		if i == 5 {
+			netcmds[0].forwardmove = -128
+		}
+		demo_tic()
+	}
+	assert demorecording
+	g_check_demo_status()
+	data := os.read_bytes(path) or { panic(err) }
+	assert data.len == 13 + 4 * 20 + 1
+}
