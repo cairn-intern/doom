@@ -183,8 +183,9 @@ fn g_add_joystick(mut cmd TicCmd) {
 	if joy_buttons[joy_button_use] && !menuactive && !joy_use_blocked {
 		cmd.buttons |= 2 // BT_USE
 	}
-	// One press steps to the next weapon the player owns.
-	if joy_buttons[joy_button_weapon] && !joy_weapon_down {
+	// One press steps to the next weapon the player owns; not from a menu, where
+	// the request would wait and change the weapon of the game it starts.
+	if joy_buttons[joy_button_weapon] && !joy_weapon_down && !menuactive {
 		joy_cycle_weapon(1)
 	}
 	joy_weapon_down = joy_buttons[joy_button_weapon]

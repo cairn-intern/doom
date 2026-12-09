@@ -241,3 +241,21 @@ fn test_controller_steps_back_from_the_chainsaw() {
 	assert p.pendingweapon != .nochange && p.pendingweapon != .chainsaw
 	weapon_request = -1
 }
+
+// The next weapon button does nothing while a menu is open.
+fn test_next_weapon_waits_for_the_menu_to_close() {
+	menu_game_start('doom1.wad')
+	joy_clear()
+	joy_weapon_down = false
+	weapon_request = -1
+	menu_key(key_escape)
+	assert menuactive
+	joy_buttons[joy_button_weapon] = true
+	mut cmd := TicCmd{}
+	g_add_joystick(mut cmd)
+	assert weapon_request == -1
+	joy_clear()
+	mut up := TicCmd{}
+	g_add_joystick(mut up)
+	menu_key(key_escape)
+}
