@@ -174,6 +174,7 @@ pub fn g_load_game(name string) {
 	}
 	p_load_game(data) or {
 		println('cannot load ${name}: ${err}')
+		players[consoleplayer].message = 'Cannot load that save: ${err.msg()}'
 		return
 	}
 	m_close_control_panel()

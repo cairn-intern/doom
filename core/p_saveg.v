@@ -410,8 +410,9 @@ pub fn p_save_description(path string) string {
 
 // Loads a save into a fresh copy of its level. A file that is not a save,
 // or whose header is damaged, is refused before anything changes. A save
-// that turns out damaged further in is refused too, and its map is then
-// started over from the beginning, so the game is never left half loaded.
+// that turns out damaged further in is refused too, and the game in progress
+// is put back as it was, from a save of it taken first. With no game in
+// progress the save's map starts over, so nothing is left half loaded.
 pub fn p_load_game(data []u8) ! {
 	if data.len < save_magic.len || data[..save_magic.len].bytestr() != save_magic {
 		return error('not a saved game')
@@ -427,6 +428,11 @@ pub fn p_load_game(data []u8) ! {
 	if r.bad || skill < 0 || skill > sk_nightmare || episode < 1 || mapnum < 1 {
 		return error('damaged save header')
 	}
+	backup := if gamestate == .level && players[0].mo != unsafe { nil } {
+		p_save_game('')
+	} else {
+		[]u8{}
+	}
 	gameskill = skill
 	gameepisode = episode
 	gamemap = mapnum
@@ -437,9 +443,11 @@ pub fn p_load_game(data []u8) ! {
 	p_setup_level(episode, mapnum, 1, skill)
 	savegame_loading = false
 	p_load_level_state(mut r) or {
-		players[0] = Player{}
-		players[0].playerstate = .reborn
-		p_setup_level(episode, mapnum, 1, skill)
+		if backup.len > 0 {
+			p_load_game(backup) or { p_restart_map(episode, mapnum, skill) }
+		} else {
+			p_restart_map(episode, mapnum, skill)
+		}
 		return err
 	}
 	set_game_state(.level)
@@ -806,4 +814,10 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 			}
 		}
 	}
+}
+
+fn p_restart_map(episode int, mapnum int, skill int) {
+	players[0] = Player{}
+	players[0].playerstate = .reborn
+	p_setup_level(episode, mapnum, 1, skill)
 }

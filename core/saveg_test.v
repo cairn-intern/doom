@@ -138,14 +138,18 @@ fn test_bad_saves_are_refused() {
 	assert p_save_description(path) == ''
 	g_save_game_to(path, 'whole')
 	data := os.read_bytes(path) or { panic(err) }
-	// Cut short: refused, and the map starts over rather than half loaded.
-	p_load_game(data[..data.len / 2]) or {
-		assert err.msg().contains('damaged')
-		assert gamestate == .level && players[0].mo != unsafe { nil }
-		assert players[0].health == 100 && leveltime == 0
-		return
-	}
-	assert false, 'a cut save loaded'
+	// Cut short: refused, and the game in progress comes back as it was.
+	saveg_play(35, 35 * 5)
+	playing := saveg_world()
+	os.write_file_array(path, data[..data.len / 2]) or { panic(err) }
+	g_load_game(path)
+	assert players[0].message.starts_with('Cannot load that save')
+	assert saveg_world() == playing
+	assert players[0].mo != unsafe { nil }
+	assert voidptr(players[0].mo.player) == unsafe { voidptr(&players[0]) }
+	// And it still plays on.
+	saveg_play(35 * 6, 35)
+	assert leveltime > 0
 }
 
 fn test_save_names_the_map_and_time() {
