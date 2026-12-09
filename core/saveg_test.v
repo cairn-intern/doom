@@ -194,3 +194,21 @@ fn saveg_first_mobj_offset(data []u8) int {
 	_ = r.int() // things
 	return r.pos
 }
+
+// A save that cannot be written leaves the slot's old save whole.
+fn test_failed_save_keeps_the_old_one() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	path := saveg_path()
+	defer {
+		os.rm(path) or {}
+		os.rmdir(path + '.tmp') or {}
+	}
+	g_save_game_to(path, 'old')
+	old := os.read_bytes(path) or { panic(err) }
+	// Something in the way of the new file makes the write fail.
+	os.mkdir(path + '.tmp') or { panic(err) }
+	saveg_play(35, 35)
+	g_save_game_to(path, 'new')
+	assert os.read_bytes(path) or { panic(err) } == old
+}

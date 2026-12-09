@@ -198,8 +198,17 @@ pub fn g_save_game_to(save_path string, description string) {
 	if gamestate != .level || players[consoleplayer].mo == unsafe { nil } {
 		return
 	}
-	os.write_file_array(save_path, p_save_game(description)) or {
+	// Written beside the slot and moved over it, so a write that fails
+	// halfway leaves the old save whole.
+	tmp := save_path + '.tmp'
+	os.write_file_array(tmp, p_save_game(description)) or {
 		println('failed to save game: ${err}')
+		os.rm(tmp) or {}
+		return
+	}
+	os.rename(tmp, save_path) or {
+		println('failed to save game: ${err}')
+		os.rm(tmp) or {}
 		return
 	}
 	println('game saved to ${save_path}')
