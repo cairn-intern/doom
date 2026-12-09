@@ -35,6 +35,7 @@ pub fn f_drawer() {
 	hu_draw_text((screenwidth - hu_text_width(text)) / 2, 90, text)
 }
 pub fn f_start_finale() {
+	s_change_music(if gamemode == .commercial { int(MusicEnum.mus_read_m) } else { int(MusicEnum.mus_victor) }, 1)
 	set_game_state(.finale)
 	finale_stage = .text
 	finale_count = 0

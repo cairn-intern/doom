@@ -29,6 +29,7 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 - Automap of the walls seen so far, with zoom (tested)
 - Main menu over the game, pausing it: new game, load, save, options, quit
 - Sound effects with distance fade and stereo panning
+- Music: MUS (Doom) and MIDI (Freedoom) songs for levels, the tally and the finale, played by an FM synth with the WAD's GENMIDI instruments (tested)
 
 ## Partial
 
@@ -42,7 +43,6 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 
 ## Missing
 
-- Music
 - Demo recording and playback
 - Networking and deathmatch
 - Cheat codes
@@ -54,6 +54,5 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 1. Play through the shareware episode in a window and fix what turns up.
 2. Full save and load: things, sectors, lines and movers.
 3. Skill and episode menus, the animated tally screen, the real finale.
-4. Music: a MUS player and a synth.
-5. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
-6. Demos.
+4. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
+5. Demos.

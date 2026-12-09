@@ -6,7 +6,7 @@ The repository contains only V. The machine-translated C that upstream [vlang/do
 
 ## Status
 
-Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, the automap and the between-level tally. There is no music, saving only keeps your level and kit, and demos and multiplayer are not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
+Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, music, the automap and the between-level tally. Saving only keeps your level and kit, and demos and multiplayer are not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
 
 ## Layout
 
@@ -40,7 +40,7 @@ Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafe
 
 Saves go to `~/.vdoom/`. A save records the level, skill and everything you carry. Loading it starts that level from the beginning with that kit, not from where you stood.
 
-Sound effects play in window mode only. There is no music.
+Sound effects and music play in window mode only. Music comes from a built-in FM synth that uses the WAD's own GENMIDI instruments, the way Doom's OPL music sounds, and plays both MUS (Doom) and MIDI (Freedoom) songs.
 
 Without a WAD argument it picks one from `wads/`. To build and run in one step:
 

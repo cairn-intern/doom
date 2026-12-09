@@ -12,6 +12,7 @@ pub fn p_setup_level(episode int, mapnum int, playermask int, skill int) {
 	level_setup_count++
 	// Make sure all sounds are stopped before the level changes.
 	s_start()
+	s_level_music(episode, mapnum)
 	hu_start()
 	automapactive = false
 	last_setup_episode = episode

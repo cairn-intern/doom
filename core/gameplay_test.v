@@ -390,3 +390,14 @@ fn test_missing_player_start_does_not_reload_forever() {
 	game_tics(3, 0)
 	assert level_setup_count == setups
 }
+
+fn test_level_music_follows_the_map() {
+	game_start()
+	assert mus_current == 'D_E1M1'
+	g_exit_level()
+	game_tics(2, 0)
+	assert mus_current == 'D_INTER'
+	game_tics(21 * ticrate, 0)
+	assert gamemap == 2
+	assert mus_current == 'D_E1M2'
+}

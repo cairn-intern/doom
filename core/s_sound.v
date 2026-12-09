@@ -5,7 +5,7 @@ import sokol.audio
 
 // Sound effects: a small software mixer. Each playing sound is a channel
 // reading a decoded lump, made quieter with distance from the listener and
-// panned by its direction. Music is not played.
+// panned by its direction. Music is mixed in by the synth in i_music.v.
 
 const snd_rate = 44100
 const snd_max_channels = 8
@@ -220,23 +220,51 @@ pub fn s_stop_sound(origin &Mobj) {
 }
 
 pub fn s_start_music(music_id int) {
-	_ = music_id
+	s_change_music(music_id, 0)
 }
 
+// Plays the music with this id, unless it is already playing.
 pub fn s_change_music(music_id int, looping int) {
-	_ = music_id
-	_ = looping
+	if music_id <= 0 || music_id >= music_names.len {
+		return
+	}
+	name := 'D_' + music_names[music_id].to_upper()
+	s_change_music_lump(name, looping != 0)
+}
+
+// Plays a music lump by name. Returns false if the WAD has no such song.
+pub fn s_change_music_lump(name string, looping bool) bool {
+	if mus_playing && mus_current == name {
+		return true
+	}
+	wad := get_iwad() or { return false }
+	if mus_instruments.len == 0 {
+		genmidi := wad.read_lump('GENMIDI') or { return false }
+		if !mus_load_instruments(genmidi) {
+			return false
+		}
+	}
+	data := wad.read_lump(name) or { return false }
+	song := mus_parse(data) or { return false }
+	mus_play(song, looping, name)
+	return true
 }
 
 pub fn s_music_playing() bool {
-	return false
+	return mus_playing
 }
 
-pub fn s_stop_music() {}
+pub fn s_stop_music() {
+	mus_stop()
+}
 
-pub fn s_pause_sound() {}
+pub fn s_pause_sound() {
+	mus_paused = true
+}
 
-pub fn s_resume_sound() {}
+pub fn s_resume_sound() {
+	mus_paused = false
+}
 
 // Remembers where the listener is for sounds started this tic.
 pub fn s_update_sounds(listener &Mobj) {
@@ -279,6 +307,7 @@ pub fn s_mix() {
 			c.pos += c.step
 		}
 	}
+	mus_render(mut snd_mixbuf, frames, snd_rate)
 	for i in 0 .. frames * 2 {
 		snd_mixbuf[i] = audio.fclamp(snd_mixbuf[i], -1, 1)
 	}
@@ -286,9 +315,28 @@ pub fn s_mix() {
 }
 
 pub fn s_set_music_volume(volume int) {
-	_ = volume
+	mus_volume = volume
 }
 
 pub fn s_set_sfx_volume(volume int) {
 	snd_sfx_volume = volume
+}
+
+// Level music, as Doom picks it. Episode 4 borrows songs from the first
+// three unless the WAD has its own.
+pub fn s_level_music(episode int, mapnum int) {
+	if gamemode == .commercial {
+		s_change_music(int(MusicEnum.mus_runnin) + mapnum - 1, 1)
+		return
+	}
+	if episode >= 1 && mapnum >= 1 && mapnum <= 9 {
+		if s_change_music_lump('D_E${episode}M${mapnum}', true) {
+			return
+		}
+		if episode == 4 {
+			spmus := [MusicEnum.mus_e3m4, .mus_e3m2, .mus_e3m3, .mus_e1m5, .mus_e2m7, .mus_e2m4,
+				.mus_e2m6, .mus_e2m5, .mus_e1m9]
+			s_change_music(int(spmus[mapnum - 1]), 1)
+		}
+	}
 }

@@ -11,6 +11,7 @@ const wi_min_tics = ticrate
 const wi_max_tics = 20 * ticrate
 
 pub fn wi_start() {
+	s_change_music(if gamemode == .commercial { int(MusicEnum.mus_dm2int) } else { int(MusicEnum.mus_inter) }, 1)
 	wi_count = 0
 	wi_skip = false
 	set_game_state(.intermission)
