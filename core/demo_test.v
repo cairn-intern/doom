@@ -95,9 +95,10 @@ fn test_recorded_demo_plays_back_the_same_game() {
 }
 
 // The IWAD demos play to their end, and each ends in the same world the
-// original game reaches. The end states were taken from id's released
-// source playing the same demos: the random number position, the player's
-// position and facing, kills, and a checksum over every thing.
+// original game reaches. The end states come from a headless build of id's
+// released linuxdoom-1.10 source playing the same demos: the random number
+// position, the player's position and facing, kills, and a checksum over
+// every thing.
 fn test_iwad_demos_play_to_the_end() {
 	demo_play_all('doom1.wad', {
 		'DEMO1': 5026

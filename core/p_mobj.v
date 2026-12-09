@@ -192,7 +192,6 @@ pub fn p_remove_mobj(mobj &Mobj) {
 	}
 }
 
-// Runs every thing for one tic, then forgets the ones that were removed.
 // Doom keeps things and specials in one list of thinkers and runs them in
 // the order they were made. The order decides which of them draws each
 // random number, so demos depend on it.
@@ -213,8 +212,9 @@ pub fn p_add_special(s Special) {
 	specials << sp
 }
 
-// Runs every thinker once, oldest first. Thinkers made during the loop are
-// newer than all others, so they run this tic too, as in Doom.
+// Runs every thinker once, oldest first, then forgets the ones that were
+// removed. Thinkers made during the loop are newer than all others, so they
+// run this tic too, as in Doom.
 pub fn p_run_thinkers() {
 	mut i := 0
 	mut j := 0
