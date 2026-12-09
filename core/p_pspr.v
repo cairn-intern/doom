@@ -258,7 +258,8 @@ fn a_saw(mut player Player) {
 	// turn to face target
 	angle = r_point_to_angle2(mo.x, mo.y, linetarget.x, linetarget.y)
 	if angle - mo.angle > ang180 {
-		if int(angle - mo.angle) < -int(ang90 / 20) {
+		// Unsigned, as in Doom, where -ANG90/20 wraps to just under 2^32.
+		if angle - mo.angle < u32(0) - ang90 / 20 {
 			mo.angle = angle + ang90 / 21
 		} else {
 			mo.angle -= ang90 / 20

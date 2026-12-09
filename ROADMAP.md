@@ -31,7 +31,7 @@ Status as of 2026-12-09, checked by building with V 0.5.3 and running the tests 
 - Save and load: the whole level, its things and their links, movers, lights, switches and the player, so a loaded game goes on exactly as it would have (tested)
 - Sound effects with distance fade and stereo panning
 - Music: MUS (Doom) and MIDI (Freedoom) songs for levels, the tally and the finale, played by an FM synth with the WAD's GENMIDI instruments (tested)
-- Demos: record and play in the Doom 1.9 format, with --record, --playdemo and --timedemo, and the title screen loop of pages and the IWAD's demos; a recorded demo plays back to the same game (tested)
+- Demos: record and play in the Doom 1.9 format, with --record, --playdemo and --timedemo, and the title screen loop of pages and the IWAD's demos; a recorded demo plays back to the same game, and the IWADs' demos play tic for tic as in the original (tested)
 
 ## Partial
 
@@ -40,7 +40,6 @@ Status as of 2026-12-09, checked by building with V 0.5.3 and running the tests 
 - Face: health, pain, god mode and glancing. No turning toward the attacker and no grin on a weapon pickup
 - Invisibility: monsters aim badly at a partly invisible player, but the player's own weapon is drawn solid
 - Controller: Linux only
-- Demo sync: the IWADs' demos play to their end but drift out of step with the original game, which this engine does not yet play bit for bit
 
 ## Missing
 
@@ -54,4 +53,3 @@ Status as of 2026-12-09, checked by building with V 0.5.3 and running the tests 
 1. Play through the shareware episode in a window and fix what turns up.
 2. The animated tally screen and the real finale.
 3. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
-4. Play exactly as the original does, so the IWADs' demos stay in step: compare tic by tic against id's source and fix each difference.

@@ -55,6 +55,8 @@ pub mut:
 	// Thing being chased or attacked for tracers.
 	tracer  &Mobj = unsafe { nil }
 	removed bool
+	// Creation order, shared with the specials: Doom runs both in one list.
+	seq u64
 }
 
 // Map object flags, as in Doom.
@@ -174,7 +176,7 @@ pub fn p_spawn_mobj(x Fixed, y Fixed, z Fixed, typ MobjType) &Mobj {
 	} else {
 		mobj.z = z
 	}
-	mobjs << mobj
+	p_add_mobj(mobj)
 	return mobj
 }
 
@@ -191,21 +193,60 @@ pub fn p_remove_mobj(mobj &Mobj) {
 }
 
 // Runs every thing for one tic, then forgets the ones that were removed.
-pub fn p_run_mobjs() {
-	// Things spawned during the loop are appended and run this tic too.
-	for i := 0; i < mobjs.len; i++ {
-		if !mobjs[i].removed {
-			p_mobj_thinker(mobjs[i])
+// Doom keeps things and specials in one list of thinkers and runs them in
+// the order they were made. The order decides which of them draws each
+// random number, so demos depend on it.
+__global thinker_seq = u64(0)
+
+pub fn p_add_mobj(mobj &Mobj) {
+	thinker_seq++
+	unsafe {
+		mobj.seq = thinker_seq
+	}
+	mobjs << mobj
+}
+
+pub fn p_add_special(s Special) {
+	mut sp := s
+	thinker_seq++
+	sp.seq = thinker_seq
+	specials << sp
+}
+
+// Runs every thinker once, oldest first. Thinkers made during the loop are
+// newer than all others, so they run this tic too, as in Doom.
+pub fn p_run_thinkers() {
+	mut i := 0
+	mut j := 0
+	for i < mobjs.len || j < specials.len {
+		if j >= specials.len || (i < mobjs.len && mobjs[i].seq < specials[j].seq) {
+			if !mobjs[i].removed {
+				p_mobj_thinker(mobjs[i])
+			}
+			i++
+		} else {
+			if !specials[j].removed {
+				specials[j].think()
+			}
+			j++
 		}
 	}
 	mut kept := 0
-	for i in 0 .. mobjs.len {
-		if !mobjs[i].removed {
-			mobjs[kept] = mobjs[i]
+	for k in 0 .. mobjs.len {
+		if !mobjs[k].removed {
+			mobjs[kept] = mobjs[k]
 			kept++
 		}
 	}
 	mobjs.trim(kept)
+	kept = 0
+	for k in 0 .. specials.len {
+		if !specials[k].removed {
+			specials[kept] = specials[k]
+			kept++
+		}
+	}
+	specials.trim(kept)
 }
 
 fn p_explode_missile(mo &Mobj) {

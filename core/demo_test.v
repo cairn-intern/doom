@@ -94,28 +94,63 @@ fn test_recorded_demo_plays_back_the_same_game() {
 	assert !demoplayback
 }
 
+// The IWAD demos play to their end, and each ends in the same world the
+// original game reaches. The end states were taken from id's released
+// source playing the same demos: the random number position, the player's
+// position and facing, kills, and a checksum over every thing.
 fn test_iwad_demos_play_to_the_end() {
 	demo_play_all('doom1.wad', {
 		'DEMO1': 5026
 		'DEMO2': 3836
 		'DEMO3': 2134
+	}, {
+		'DEMO1': 'tic 5026 prnd 181 px 87385351 py 84364146 pa 2514731840 k 61 mobjs 198 sum 3021630698'
+		'DEMO2': 'tic 3836 prnd 75 px -9362093 py -84944896 pa 2688383391 k 41 mobjs 280 sum 1245099963'
+		'DEMO3': 'tic 2134 prnd 207 px -91417116 py -164628508 pa 2593932736 k 20 mobjs 254 sum 1077134182'
 	})
 	demo_play_all('freedoom1.wad', {
 		'DEMO1': 1531
 		'DEMO2': 2763
 		'DEMO3': 1241
 		'DEMO4': 6467
+	}, {
+		'DEMO1': 'tic 1531 prnd 10 px -61866257 py -22018507 pa 1025757611 k 19 mobjs 321 sum 1958573046'
+		'DEMO2': 'tic 2763 prnd 78 px -39592266 py 62376105 pa 2448482240 k 41 mobjs 363 sum 248152051'
+		'DEMO3': 'tic 1241 prnd 169 px 25937627 py 8199311 pa 3950063488 k 6 mobjs 163 sum 4053102574'
+		'DEMO4': 'tic 6467 prnd 7 px -49280171 py 13661724 pa 308876032 k 105 mobjs 576 sum 3462854156'
 	})
 	demo_play_all('freedoom2.wad', {
 		'DEMO1': 1415
 		'DEMO2': 4785
 		'DEMO3': 2593
 		'DEMO4': 1842
+	}, {
+		'DEMO1': 'tic 1415 prnd 87 px 55573493 py -5765089 pa 843840511 k 11 mobjs 383 sum 1047566535'
+		'DEMO2': 'tic 4785 prnd 146 px -101020819 py 50591883 pa 1876860095 k 45 mobjs 435 sum 3502790952'
+		'DEMO3': 'tic 2593 prnd 182 px -7479478 py -66040575 pa 2339217520 k 17 mobjs 132 sum 2887246136'
+		'DEMO4': 'tic 1842 prnd 25 px 11680854 py -53474173 pa 1296179552 k 15 mobjs 325 sum 2522601115'
 	})
 	demo_start('doom1.wad')
 }
 
-fn demo_play_all(wad_name string, demos map[string]int) {
+// The state a demo is compared on, written as the reference tracer writes it.
+fn demo_fingerprint() string {
+	p := players[consoleplayer]
+	mut count := 0
+	mut sum := u32(0)
+	for m in mobjs {
+		if m.removed {
+			continue
+		}
+		count++
+		st := save_state_index(m.state)
+		sum += u32(m.x) + 3 * u32(m.y) + 7 * u32(m.z) + 11 * u32(m.health) + 13 * u32(int(m.typ)) +
+			17 * u32(st)
+	}
+	return 'tic ${leveltime} prnd ${prndindex} px ${p.mo.x} py ${p.mo.y} pa ${p.mo.angle} k ${p.killcount} mobjs ${count} sum ${sum}'
+}
+
+fn demo_play_all(wad_name string, demos map[string]int, ends map[string]string) {
 	demo_start(wad_name)
 	for name, tics in demos {
 		advancedemo = false
@@ -123,12 +158,17 @@ fn demo_play_all(wad_name string, demos map[string]int) {
 		d_handle_game_action()
 		assert demoplayback, name
 		mut n := 0
+		mut last := ''
 		for demoplayback && n < tics + 10 {
 			demo_tic()
 			n++
+			if demoplayback {
+				last = demo_fingerprint()
+			}
 		}
 		assert !demoplayback, name
 		assert demo_tics == tics, name
+		assert last == ends[name], name
 	}
 }
 

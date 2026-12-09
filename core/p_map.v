@@ -401,7 +401,8 @@ fn ptr_slide_traverse(inter &Intercept) bool {
 // line hit, move flush to it, and slide along it.
 pub fn p_slide_move(mo &Mobj) {
 	slidemo = unsafe { mo }
-	for hitcount := 0; hitcount < 3; hitcount++ {
+	// Doom tries twice, then falls back to the stairstep.
+	for hitcount := 1; hitcount < 3; hitcount++ {
 		// trace along the three leading corners
 		mut leadx := mo.x - mo.radius
 		mut trailx := mo.x + mo.radius

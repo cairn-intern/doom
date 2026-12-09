@@ -623,7 +623,7 @@ fn p_unarchive_mobjs(mut r SaveReader) ![]&Mobj {
 		}
 		p_set_thing_position(m)
 		live << m
-		mobjs << m
+		p_add_mobj(m)
 	}
 	for i, mut m in live {
 		if targets[i] >= 0 && targets[i] < n {
@@ -756,7 +756,7 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 		}
 		match kind {
 			.floor {
-				specials << &FloorMove{
+				p_add_special(&FloorMove{
 					sector:          sec
 					typ:             unsafe { FloorType(v[0]) }
 					crush:           v[1] != 0
@@ -765,10 +765,10 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 					texture:         i16(v[4])
 					floordestheight: v[5]
 					speed:           v[6]
-				}
+				})
 			}
 			.door {
-				specials << &VlDoor{
+				p_add_special(&VlDoor{
 					sector:       sec
 					typ:          unsafe { DoorType(v[0]) }
 					topheight:    v[1]
@@ -776,10 +776,10 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 					direction:    v[3]
 					topwait:      v[4]
 					topcountdown: v[5]
-				}
+				})
 			}
 			.plat {
-				specials << &Plat{
+				p_add_special(&Plat{
 					sector:    sec
 					speed:     v[0]
 					low:       v[1]
@@ -791,10 +791,10 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 					crush:     v[7] != 0
 					tag:       v[8]
 					typ:       unsafe { PlatType(v[9]) }
-				}
+				})
 			}
 			.ceiling {
-				specials << &Ceiling{
+				p_add_special(&Ceiling{
 					sector:       sec
 					typ:          unsafe { CeilingType(v[0]) }
 					bottomheight: v[1]
@@ -804,43 +804,43 @@ fn p_unarchive_specials(mut r SaveReader) ! {
 					direction:    v[5]
 					tag:          v[6]
 					olddirection: v[7]
-				}
+				})
 			}
 			.fireflicker {
-				specials << &FireFlicker{
+				p_add_special(&FireFlicker{
 					sector:   sec
 					count:    v[0]
 					maxlight: v[1]
 					minlight: v[2]
-				}
+				})
 			}
 			.lightflash {
-				specials << &LightFlash{
+				p_add_special(&LightFlash{
 					sector:   sec
 					count:    v[0]
 					maxlight: v[1]
 					minlight: v[2]
 					maxtime:  v[3]
 					mintime:  v[4]
-				}
+				})
 			}
 			.strobe {
-				specials << &Strobe{
+				p_add_special(&Strobe{
 					sector:     sec
 					count:      v[0]
 					minlight:   v[1]
 					maxlight:   v[2]
 					darktime:   v[3]
 					brighttime: v[4]
-				}
+				})
 			}
 			.glow {
-				specials << &Glow{
+				p_add_special(&Glow{
 					sector:    sec
 					minlight:  v[0]
 					maxlight:  v[1]
 					direction: v[2]
-				}
+				})
 			}
 		}
 	}

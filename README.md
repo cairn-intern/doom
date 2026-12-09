@@ -6,7 +6,7 @@ The repository contains only V. The machine-translated C that upstream [vlang/do
 
 ## Status
 
-Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, music, the automap, the between-level tally, saved games, demos and the title screen loop. Saving and loading keep the whole level. Demos record and play in the Doom 1.9 format, but the demos in the IWADs drift out of step with the original game partway through. Multiplayer is not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
+Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, music, the automap, the between-level tally, saved games, demos and the title screen loop. Saving and loading keep the whole level. Demos record and play in the Doom 1.9 format, and the demos in the IWADs play exactly as in the original game. Multiplayer is not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
 
 ## Layout
 
@@ -44,7 +44,7 @@ Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafe
 
 Saves go to `~/.vdoom/`, eight slots named for the map and the time spent on it. A save holds the whole level as it stands: where you are, every monster and item, opened doors, moving lifts and lights, and everything you carry. Loading it carries on from that moment. Saves from earlier versions of this port, which kept only the kit, are not read and show as UNREADABLE SAVE. A save that turns out damaged is refused with a message, and the game you were playing carries on.
 
-Demos use the Doom 1.9 format. A recording is written when you quit. The engine does not yet play the game exactly as the original does, so the demos in the IWADs drift out of step (the recorded player ends up walking into walls or dying), and demos recorded here would drift the same way in other ports. Demos recorded with this engine play back exactly in it.
+Demos use the Doom 1.9 format. A recording is written when you quit. The demos in the IWADs (Doom 1 shareware, Freedoom 1 and Freedoom 2) play tic for tic as in the original game; the tests check where each one ends against id's released source playing the same demo. Demos recorded with this engine play back exactly in it.
 
 Sound effects and music play in window mode only. Music comes from a built-in FM synth that uses the WAD's own GENMIDI instruments, the way Doom's OPL music sounds, and plays both MUS (Doom) and MIDI (Freedoom) songs.
 

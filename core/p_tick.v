@@ -26,8 +26,7 @@ pub fn p_ticker() {
 			p_player_think(unsafe { &players[i] })
 		}
 	}
-	p_run_mobjs()
-	p_run_specials()
+	p_run_thinkers()
 	p_update_specials()
 	// for par times
 	leveltime++

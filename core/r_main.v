@@ -42,32 +42,86 @@ __global fuzzcolfunc = ColFunc(unsafe { nil })
 __global spanfunc = ColFunc(unsafe { nil })
 
 // Which side of a partition line a point is on: 0 is front, 1 is back.
+// As Doom works it out, rounding and shortcuts included, since things are
+// placed in subsectors by it.
 pub fn r_point_on_side(x Fixed, y Fixed, node &Node) int {
-	dx := i64(x) - node.x
-	dy := i64(y) - node.y
-	left := i64(node.dy >> frac_bits) * dx
-	right := dy * i64(node.dx >> frac_bits)
+	if node.dx == 0 {
+		if x <= node.x {
+			return if node.dy > 0 { 1 } else { 0 }
+		}
+		return if node.dy < 0 { 1 } else { 0 }
+	}
+	if node.dy == 0 {
+		if y <= node.y {
+			return if node.dx < 0 { 1 } else { 0 }
+		}
+		return if node.dx > 0 { 1 } else { 0 }
+	}
+	dx := Fixed(u32(x) - u32(node.x))
+	dy := Fixed(u32(y) - u32(node.y))
+	// Try to quickly decide by looking at sign bits.
+	if (u32(node.dy) ^ u32(node.dx) ^ u32(dx) ^ u32(dy)) & 0x80000000 != 0 {
+		if (u32(node.dy) ^ u32(dx)) & 0x80000000 != 0 {
+			// (left is negative)
+			return 1
+		}
+		return 0
+	}
+	left := fixed_mul(node.dy >> frac_bits, dx)
+	right := fixed_mul(dy, node.dx >> frac_bits)
 	return if right < left { 0 } else { 1 }
 }
 
-fn r_angle_from_delta(dx f64, dy f64) u32 {
-	if dx == 0 && dy == 0 {
+// The slope of num over den as an index into tantoangle, as Doom works it
+// out in 32 bits.
+fn slope_div(num u32, den u32) int {
+	if den < 512 {
+		return slope_range
+	}
+	ans := (num << 3) / (den >> 8)
+	return if ans <= u32(slope_range) { int(ans) } else { slope_range }
+}
+
+// The angle of the vector (x, y), by octant and the arctangent table, so
+// it matches Doom to the bit.
+fn r_angle_from_delta(x Fixed, y Fixed) u32 {
+	if x == 0 && y == 0 {
 		return 0
 	}
-	mut turns := math.atan2(dy, dx) / (2.0 * math.pi)
-	if turns < 0 {
-		turns += 1.0
+	if x >= 0 {
+		if y >= 0 {
+			if x > y {
+				return tantoangle_table[slope_div(u32(y), u32(x))] // octant 0
+			}
+			return ang90 - 1 - tantoangle_table[slope_div(u32(x), u32(y))] // octant 1
+		}
+		ny := Fixed(-i64(y))
+		if x > ny {
+			return u32(0) - tantoangle_table[slope_div(u32(ny), u32(x))] // octant 8
+		}
+		return ang270 + tantoangle_table[slope_div(u32(x), u32(ny))] // octant 7
 	}
-	return u32(u64(turns * 4294967296.0) & 0xffffffff)
+	nx := Fixed(-i64(x))
+	if y >= 0 {
+		if nx > y {
+			return ang180 - 1 - tantoangle_table[slope_div(u32(y), u32(nx))] // octant 3
+		}
+		return ang90 + tantoangle_table[slope_div(u32(nx), u32(y))] // octant 2
+	}
+	ny := Fixed(-i64(y))
+	if nx > ny {
+		return ang180 + tantoangle_table[slope_div(u32(ny), u32(nx))] // octant 4
+	}
+	return ang270 - 1 - tantoangle_table[slope_div(u32(nx), u32(ny))] // octant 5
 }
 
 // Absolute angle from the view point to a map point.
 pub fn r_point_to_angle(x Fixed, y Fixed) u32 {
-	return r_angle_from_delta(f64(x) - f64(viewx), f64(y) - f64(viewy))
+	return r_angle_from_delta(Fixed(u32(x) - u32(viewx)), Fixed(u32(y) - u32(viewy)))
 }
 
 pub fn r_point_to_angle2(x1 Fixed, y1 Fixed, x2 Fixed, y2 Fixed) u32 {
-	return r_angle_from_delta(f64(x2) - f64(x1), f64(y2) - f64(y1))
+	return r_angle_from_delta(Fixed(u32(x2) - u32(x1)), Fixed(u32(y2) - u32(y1)))
 }
 
 pub fn r_point_to_dist(x Fixed, y Fixed) Fixed {
@@ -114,22 +168,16 @@ fn r_init_tables() {
 	if rv.ready {
 		return
 	}
-	finesine = []Fixed{len: 5 * fine_angles / 4}
+	// Doom's own tables, not computed ones: they differ in the last bit here
+	// and there, and the game's physics reads them.
+	finesine = []Fixed{len: finesine_table.len}
 	for i in 0 .. finesine.len {
-		finesine[i] = Fixed(i32(f64(frac_unit) * math.sin((f64(i) + 0.5) * math.pi * 2.0 / f64(fine_angles))))
+		finesine[i] = finesine_table[i]
 	}
 	finecosine = finesine[fine_angles / 4..].clone()
-	finetangent = []Fixed{len: fine_angles_half}
-	for i in 0 .. fine_angles_half {
-		a := (f64(i) - f64(fine_angles / 4) + 0.5) * math.pi * 2.0 / f64(fine_angles)
-		mut t := f64(frac_unit) * math.tan(a)
-		if t > 2147483647.0 {
-			t = 2147483647.0
-		}
-		if t < -2147483647.0 {
-			t = -2147483647.0
-		}
-		finetangent[i] = Fixed(i32(t))
+	finetangent = []Fixed{len: finetangent_table.len}
+	for i in 0 .. finetangent.len {
+		finetangent[i] = finetangent_table[i]
 	}
 
 	// For each view angle, the first screen column at or right of it.

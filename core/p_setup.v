@@ -74,6 +74,9 @@ pub fn p_setup_level(episode int, mapnum int, playermask int, skill int) {
 	p_load_segs(map_base + 5)     // ML_SEGS
 	p_load_reject(map_base + 9)   // ML_REJECT
 	p_group_lines()
+	// The sky flat's number, as Doom sets it with each level: shots and
+	// missiles check for sky, whether or not a frame has been drawn.
+	skyflatnum = get_flat_num_for_name(skyflatname)
 	// Things need the finished sectors, so they come last. A save being
 	// loaded brings its own things, and replaces the specials set up here.
 	if !savegame_loading {

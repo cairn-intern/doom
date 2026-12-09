@@ -8,6 +8,7 @@ module core
 interface Special {
 mut:
 	removed bool
+	seq     u64
 	think()
 }
 
@@ -31,22 +32,6 @@ pub enum MoveResult {
 	ok
 	crushed
 	pastdest
-}
-
-pub fn p_run_specials() {
-	for i := 0; i < specials.len; i++ {
-		if !specials[i].removed {
-			specials[i].think()
-		}
-	}
-	mut kept := 0
-	for i in 0 .. specials.len {
-		if !specials[i].removed {
-			specials[kept] = specials[i]
-			kept++
-		}
-	}
-	specials.trim(kept)
 }
 
 pub fn p_sector_sound(sec &Sector, sound Sfx) {
@@ -157,6 +142,7 @@ pub enum FloorType {
 struct FloorMove {
 mut:
 	removed         bool
+	seq             u64
 	typ             FloorType
 	crush           bool
 	sector          &Sector = unsafe { nil }
@@ -193,7 +179,7 @@ fn p_add_floor(mut sec Sector, typ FloorType, direction int, speed Fixed, dest F
 		floordestheight: dest
 	}
 	sec.specialdata = sector_busy
-	specials << floor
+	p_add_special(floor)
 	return floor
 }
 
@@ -410,6 +396,7 @@ pub enum DoorType {
 struct VlDoor {
 mut:
 	removed   bool
+	seq       u64
 	typ       DoorType
 	sector    &Sector = unsafe { nil }
 	topheight Fixed
@@ -517,7 +504,7 @@ fn p_new_door(mut sec Sector, typ DoorType) &VlDoor {
 		speed:   vdoorspeed
 	}
 	sec.specialdata = sector_busy
-	specials << door
+	p_add_special(door)
 	return door
 }
 
@@ -716,6 +703,7 @@ enum PlatStatus {
 struct Plat {
 mut:
 	removed   bool
+	seq       u64
 	sector    &Sector = unsafe { nil }
 	speed     Fixed
 	low       Fixed
@@ -855,7 +843,7 @@ pub fn ev_do_plat(line &Line, typ PlatType, amount int) bool {
 				p_sector_sound(sec, .sfx_pstart)
 			}
 		}
-		specials << plat
+		p_add_special(plat)
 	}
 	return any
 }
@@ -884,6 +872,7 @@ pub enum CeilingType {
 struct Ceiling {
 mut:
 	removed      bool
+	seq          u64
 	typ          CeilingType
 	sector       &Sector = unsafe { nil }
 	bottomheight Fixed
@@ -1019,7 +1008,7 @@ pub fn ev_do_ceiling(line &Line, typ CeilingType) bool {
 				ceiling.direction = 1
 			}
 		}
-		specials << ceiling
+		p_add_special(ceiling)
 	}
 	return any
 }
@@ -1042,6 +1031,7 @@ pub fn ev_ceiling_crush_stop(line &Line) bool {
 struct FireFlicker {
 mut:
 	removed  bool
+	seq      u64
 	sector   &Sector = unsafe { nil }
 	count    int
 	maxlight int
@@ -1066,12 +1056,12 @@ fn p_spawn_fire_flicker(mut sector Sector) {
 	// Note that we are resetting sector attributes. Nothing special about
 	// it during gameplay.
 	sector.special = 0
-	specials << &FireFlicker{
+	p_add_special(&FireFlicker{
 		sector:   sector
 		maxlight: int(sector.lightlevel)
 		minlight: p_find_min_surrounding_light(sector, int(sector.lightlevel)) + 16
 		count:    4
-	}
+	})
 }
 
 // Broken light flashing.
@@ -1079,6 +1069,7 @@ fn p_spawn_fire_flicker(mut sector Sector) {
 struct LightFlash {
 mut:
 	removed  bool
+	seq      u64
 	sector   &Sector = unsafe { nil }
 	count    int
 	maxlight int
@@ -1104,14 +1095,14 @@ fn (mut flash LightFlash) think() {
 fn p_spawn_light_flash(mut sector Sector) {
 	// nothing special about it during gameplay
 	sector.special = 0
-	specials << &LightFlash{
+	p_add_special(&LightFlash{
 		sector:   sector
 		maxlight: int(sector.lightlevel)
 		minlight: p_find_min_surrounding_light(sector, int(sector.lightlevel))
 		maxtime:  64
 		mintime:  7
 		count:    (p_random() & 64) + 1
-	}
+	})
 }
 
 // Strobe light flashing.
@@ -1119,6 +1110,7 @@ fn p_spawn_light_flash(mut sector Sector) {
 struct Strobe {
 mut:
 	removed    bool
+	seq        u64
 	sector     &Sector = unsafe { nil }
 	count      int
 	minlight   int
@@ -1155,7 +1147,7 @@ fn p_spawn_strobe_flash(mut sector Sector, fast_or_slow int, in_sync bool) {
 	// nothing special about it during gameplay
 	sector.special = 0
 	flash.count = if in_sync { 1 } else { (p_random() & 7) + 1 }
-	specials << flash
+	p_add_special(flash)
 }
 
 // Start strobing lights (usually from a trigger).
@@ -1210,6 +1202,7 @@ pub fn ev_light_turn_on(line &Line, level int) {
 struct Glow {
 mut:
 	removed   bool
+	seq       u64
 	sector    &Sector = unsafe { nil }
 	minlight  int
 	maxlight  int
@@ -1235,11 +1228,11 @@ fn (mut g Glow) think() {
 }
 
 fn p_spawn_glowing_light(mut sector Sector) {
-	specials << &Glow{
+	p_add_special(&Glow{
 		sector:    sector
 		minlight:  p_find_min_surrounding_light(sector, int(sector.lightlevel))
 		maxlight:  int(sector.lightlevel)
 		direction: -1
-	}
+	})
 	sector.special = 0
 }

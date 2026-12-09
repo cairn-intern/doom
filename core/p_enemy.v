@@ -378,7 +378,9 @@ fn a_chase(actor &Mobj) {
 		// turn towards movement direction if not there yet
 		if actor.movedir < 8 {
 			actor.angle &= u32(7) << 29
-			delta := int(actor.angle - (u32(actor.movedir) << 29))
+			// Signed 32-bit, as in Doom: int is wider here and would never be
+			// negative.
+			delta := i32(actor.angle - (u32(actor.movedir) << 29))
 			if delta > 0 {
 				actor.angle -= ang90 / 2
 			} else if delta < 0 {

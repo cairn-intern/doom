@@ -203,8 +203,8 @@ pub fn p_unset_thing_position(thing &Mobj) {
 					blocklinks[idx] = thing.bnext
 				}
 			}
-			thing.bnext = nil
-			thing.bprev = nil
+			// Doom leaves the thing's own links set, so a block walk that is on
+			// it when it is unlinked still goes on to the next thing.
 		}
 	}
 }
@@ -248,9 +248,10 @@ pub fn p_block_lines_iterator(x int, y int, func fn (&Line) bool) bool {
 		return true
 	}
 	// Each cell holds an offset, counted in 16-bit words from the start of
-	// the lump, to a list of line numbers. The list opens with a 0 marker
-	// and ends with -1.
-	mut i := int(u16(blockmap[y * bmapwidth + x])) + 1
+	// the lump, to a list of line numbers ending with -1. The list opens with
+	// a 0 meant as a marker, but Doom reads it as line 0 like the rest, so
+	// line 0 is checked from every block; the order matters to demos.
+	mut i := int(u16(blockmap[y * bmapwidth + x]))
 	for i < blockmaplump.len {
 		num := int(blockmaplump[i])
 		if num == -1 {
@@ -278,12 +279,12 @@ pub fn p_block_things_iterator(x int, y int, func fn (&Mobj) bool) bool {
 	}
 	mut mobj := blocklinks[y * bmapwidth + x]
 	for mobj != unsafe { nil } {
-		// The callback may unlink the thing, so step first.
-		next := mobj.bnext
+		// Step after the call, as Doom does: a thing the call unlinks keeps
+		// its links, and a thing it removes can still be visited next.
 		if !func(mobj) {
 			return false
 		}
-		mobj = next
+		mobj = mobj.bnext
 	}
 	return true
 }

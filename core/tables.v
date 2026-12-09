@@ -4,6 +4,8 @@ module core
 pub const fine_angles = 8192
 pub const fine_mask = fine_angles - 1
 pub const fine_angles_half = fine_angles / 2
+// The arctangent table covers slopes 0 to 1 in this many steps.
+pub const slope_range = 2048
 
 __global finesine = []Fixed{}
 __global finecosine = []Fixed{}
