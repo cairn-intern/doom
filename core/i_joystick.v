@@ -45,6 +45,9 @@ __global joy_weapon_down = false
 // has been held, for repeats.
 __global joy_held = map[string]bool{}
 __global joy_menu_hold = 0
+// The tic the controller was last read for. Commands are built once per
+// player each tic, and presses must count once.
+__global joy_last_tic = -1
 
 // How many polls pass between looks for a new or vanished controller.
 const joy_recheck_polls = 70
@@ -257,4 +260,15 @@ fn joy_post_key(key int) {
 		typ:   .keyup
 		data1: key
 	})
+}
+
+// Reads the controller and turns its presses into events, once per tic
+// however many players' commands are built in it.
+pub fn joy_tic(tic int) {
+	if tic == joy_last_tic {
+		return
+	}
+	joy_last_tic = tic
+	i_joystick_poll()
+	joy_post_events()
 }

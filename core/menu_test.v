@@ -130,3 +130,29 @@ fn test_controller_menus_and_buttons() {
 	weapon_request = -1
 	joy_clear()
 }
+
+// Commands are built once per player each tic; a held direction must still
+// move the menu once per tic.
+fn test_controller_counts_once_per_tic() {
+	menu_game_start('doom1.wad')
+	joy_clear()
+	joy_held.clear()
+	joy_polls = 2 // keep away from looking for a real controller
+	menu_key(key_escape)
+	assert menuactive && render_menu_item == 0
+	joy_axes[joy_axis_pad_y] = 32767
+	joy_tic(100)
+	joy_tic(100) // the second player's command in the same tic
+	d_process_events()
+	assert render_menu_item == 1
+	for t in 101 .. 100 + joy_repeat_delay {
+		joy_tic(t)
+		joy_tic(t)
+	}
+	d_process_events()
+	assert render_menu_item == 1
+	joy_clear()
+	joy_tic(200)
+	menu_key(key_escape)
+}
+

@@ -426,8 +426,7 @@ pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 		cmd.buttons |= 1 // BT_ATTACK
 	}
 
-	i_joystick_poll()
-	joy_post_events()
+	joy_tic(tic)
 	g_add_joystick(mut cmd)
 }
 
