@@ -158,9 +158,17 @@ pub fn p_save_game(description string) []u8 {
 		w.int(b.btexture)
 		w.int(b.btimer)
 	}
-	w.int(braintargets.len)
+	// A target removed from the level is no longer one.
+	mut brain := []int{}
 	for m in braintargets {
-		w.int(link(m))
+		i := link(m)
+		if i >= 0 {
+			brain << i
+		}
+	}
+	w.int(brain.len)
+	for i in brain {
+		w.int(i)
 	}
 	w.int(braintargeton)
 	return w.buf

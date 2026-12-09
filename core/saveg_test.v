@@ -230,3 +230,15 @@ fn test_slot_labels() {
 	assert g_save_slot_label(1) == 'UNREADABLE SAVE'
 	assert g_save_slot_label(2) == 'EMPTY SLOT'
 }
+
+// A boss brain target that has been removed does not spoil the save.
+fn test_removed_brain_target_still_loads() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	spot := p_spawn_mobj(players[0].mo.x, players[0].mo.y, 0, .mt_bosstarget)
+	braintargets.clear()
+	braintargets << spot
+	p_remove_mobj(spot)
+	p_load_game(p_save_game('brain')) or { assert false, err.msg() }
+	assert braintargets.len == 0
+}
