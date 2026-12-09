@@ -461,7 +461,7 @@ fn print_usage() {
 	println('  --timedemo <name>    play a demo as fast as it goes and print the time')
 	println('  --record <file>      record a demo of a new game to <file> (.lmp)')
 	println('  --warp <e> <m>       start on episode e, map m (or --warp <m>)')
-	println('  --skill <1-5>        skill for --warp and --record (default 3)')
+	println('  --skill <1-5>        skill to start at (default 3); alone it starts E1M1')
 	println('  --scale <n>          integer window scale (default 3)')
 	println('  --gamma <g>          palette gamma (default 1.2, higher is darker)')
 	println('  --aspect <mode>      native|doom43 (default doom43)')
