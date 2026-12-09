@@ -184,8 +184,8 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 			}
 		}
 		.load, .save {
-			render_menu_x = 97
-			render_menu_y = 63
+			render_menu_x = 80
+			render_menu_y = 54
 			render_menu_items = [
 				MenuItem{name: '', selectable: true}, // slot 0
 				MenuItem{name: '', selectable: true}, // slot 1
@@ -198,6 +198,17 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 			]
 			title := if screen == .load { 'M_LOADTTL' } else { 'M_SAVETTL' }
 			draw_menu_patch(mut wad, title, 72, 16)
+			// Each slot in a bordered box, with the description of its save.
+			for slot in 0 .. 8 {
+				sy := render_menu_y + slot * menu_lineheight
+				draw_menu_patch(mut wad, 'M_LSLEFT', render_menu_x - 8, sy + 7)
+				for i in 0 .. savestringsize {
+					draw_menu_patch(mut wad, 'M_LSCNTR', render_menu_x + i * 8, sy + 7)
+				}
+				draw_menu_patch(mut wad, 'M_LSRGHT', render_menu_x + savestringsize * 8, sy + 7)
+				desc := p_save_description(g_save_slot_path(slot))
+				hu_draw_text(render_menu_x, sy, if desc == '' { 'EMPTY SLOT' } else { desc.to_upper() })
+			}
 		}
 		.episode {
 			render_menu_x = 48
@@ -418,7 +429,7 @@ pub fn render_menu_activate() {
 		.load, .save {
 			slot := render_menu_item
 			if slot >= 0 && slot < 8 {
-				save_path := os.join_path(os.home_dir(), '.vdoom', 'save${slot}.dsg')
+				save_path := g_save_slot_path(slot)
 				if render_menu_screen == .load {
 					if os.exists(save_path) {
 						g_load_game(save_path)
@@ -427,7 +438,7 @@ pub fn render_menu_activate() {
 				} else {
 					// Only a game in progress can be saved.
 					if players[consoleplayer].mo != unsafe { nil } {
-						g_save_game(slot, 'Save Game ${slot + 1}')
+						g_save_game(slot, g_save_description())
 					}
 					mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
 					render_menu_set(mut wad, .main)

@@ -74,10 +74,13 @@ pub fn p_setup_level(episode int, mapnum int, playermask int, skill int) {
 	p_load_segs(map_base + 5)     // ML_SEGS
 	p_load_reject(map_base + 9)   // ML_REJECT
 	p_group_lines()
-	// Things need the finished sectors, so they come last.
-	p_load_things(map_base + 1)   // ML_THINGS
-	if playeringame[0] && players[0].mo == unsafe { nil } {
-		eprintln('p_setup_level: ${lumpname} has no player 1 start')
+	// Things need the finished sectors, so they come last. A save being
+	// loaded brings its own things, and replaces the specials set up here.
+	if !savegame_loading {
+		p_load_things(map_base + 1) // ML_THINGS
+		if playeringame[0] && players[0].mo == unsafe { nil } {
+			eprintln('p_setup_level: ${lumpname} has no player 1 start')
+		}
 	}
 	// set up world state
 	p_spawn_specials()

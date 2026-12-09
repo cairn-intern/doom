@@ -165,152 +165,39 @@ pub fn g_defered_play_demo(demo string) {
 	_ = demo
 }
 
+// Loads a saved game and closes the menu. A file that is missing or not a
+// save leaves the game as it was.
 pub fn g_load_game(name string) {
-	if !os.exists(name) {
-		println('save file not found: ${name}')
-		return
-	}
-	data := os.read_file(name) or {
+	data := os.read_bytes(name) or {
 		println('failed to read save: ${err}')
 		return
 	}
-	save_lines := data.split('\n')
-	mut save_episode := 1
-	mut save_map := 1
-	mut save_skill := 2
-	mut save_health := 100
-	mut save_armor := 0
-	mut save_armortype := 0
-	mut save_weapon := 0
-	mut save_ammo_clip := 0
-	mut save_ammo_shell := 0
-	mut save_ammo_cell := 0
-	mut save_ammo_misl := 0
-	
-	for line in save_lines {
-		if line.starts_with('episode=') {
-			save_episode = line[8..].int()
-		}
-		if line.starts_with('map=') {
-			save_map = line[4..].int()
-		}
-		if line.starts_with('skill=') {
-			save_skill = line[6..].int()
-		}
-		if line.starts_with('health=') {
-			save_health = line[7..].int()
-		}
-		if line.starts_with('armor=') {
-			save_armor = line[6..].int()
-		}
-		if line.starts_with('armortype=') {
-			save_armortype = line[10..].int()
-		}
-		if line.starts_with('weapon=') {
-			save_weapon = line[7..].int()
-		}
-		if line.starts_with('ammo_clip=') {
-			save_ammo_clip = line[10..].int()
-		}
-		if line.starts_with('ammo_shell=') {
-			save_ammo_shell = line[11..].int()
-		}
-		if line.starts_with('ammo_cell=') {
-			save_ammo_cell = line[10..].int()
-		}
-		if line.starts_with('ammo_misl=') {
-			save_ammo_misl = line[10..].int()
-		}
+	p_load_game(data) or {
+		println('cannot load ${name}: ${err}')
+		return
 	}
-	// A save holds the level and what the player carried: loading starts
-	// that level over with the saved kit.
-	gameepisode = save_episode
-	gamemap = save_map
-	gameskill = save_skill
-	respawnmonsters = save_skill == sk_nightmare
-	playeringame[0] = true
-	players[0].playerstate = .reborn
-	p_setup_level(gameepisode, gamemap, 1, gameskill)
-	
-	// Restore player state
-	if players.len > 0 {
-		unsafe {
-			players[0].health = save_health
-			players[0].armorpoints = save_armor
-			players[0].armortype = save_armortype
-			players[0].readyweapon = WeaponType(save_weapon)
-		}
-		players[0].ammo[int(AmmoType.clip)] = save_ammo_clip
-		players[0].ammo[int(AmmoType.shell)] = save_ammo_shell
-		players[0].ammo[int(AmmoType.cell)] = save_ammo_cell
-		players[0].ammo[int(AmmoType.misl)] = save_ammo_misl
-		for line in save_lines {
-			if line.starts_with('weapons=') {
-				for i, v in line[8..].split(',') {
-					if i < numweapons {
-						players[0].weaponowned[i] = v.int()
-					}
-				}
-			}
-			if line.starts_with('maxammo=') {
-				for i, v in line[8..].split(',') {
-					if i < numammo {
-						players[0].maxammo[i] = v.int()
-					}
-				}
-			}
-			if line.starts_with('backpack=') {
-				players[0].backpack = line[9..].int() != 0
-			}
-		}
-		if players[0].mo != unsafe { nil } {
-			players[0].mo.health = save_health
-			players[0].pendingweapon = players[0].readyweapon
-			p_setup_psprites(mut players[0])
-		}
-	}
-	
 	m_close_control_panel()
 }
 
 pub fn g_do_load_game() {
 }
 
-pub fn g_save_game(slot int, description string) {
-	save_dir := os.join_path(os.home_dir(), '.vdoom')
-	os.mkdir_all(save_dir) or {}
-	g_save_game_to(os.join_path(save_dir, 'save${slot}.dsg'), description)
+// The file a save slot lives in.
+pub fn g_save_slot_path(slot int) string {
+	return os.join_path(os.home_dir(), '.vdoom', 'save${slot}.dsg')
 }
 
+pub fn g_save_game(slot int, description string) {
+	os.mkdir_all(os.join_path(os.home_dir(), '.vdoom')) or {}
+	g_save_game_to(g_save_slot_path(slot), description)
+}
+
+// Saves the level being played. Only a game in progress can be saved.
 pub fn g_save_game_to(save_path string, description string) {
-	
-	mut content := ' Doom V Save Game\n'
-	content += 'description=${description}\n'
-	content += 'version=2\n'
-	content += 'episode=${gameepisode}\n'
-	content += 'map=${gamemap}\n'
-	content += 'skill=${gameskill}\n'
-	
-	if players.len > 0 {
-		p := unsafe { &players[0] }
-		content += 'player_x=${p.mo.x}\n'
-		content += 'player_y=${p.mo.y}\n'
-		content += 'player_z=${p.mo.z}\n'
-		content += 'player_angle=${p.mo.angle}\n'
-		content += 'health=${p.health}\n'
-		content += 'armor=${p.armorpoints}\n'
-		content += 'armortype=${p.armortype}\n'
-		content += 'weapon=${int(p.readyweapon)}\n'
-		content += 'ammo_clip=${p.ammo[int(AmmoType.clip)]}\n'
-		content += 'ammo_shell=${p.ammo[int(AmmoType.shell)]}\n'
-		content += 'ammo_cell=${p.ammo[int(AmmoType.cell)]}\n'
-		content += 'ammo_misl=${p.ammo[int(AmmoType.misl)]}\n'
-		content += 'weapons=${p.weaponowned.map(it.str()).join(',')}\n'
-		content += 'maxammo=${p.maxammo.map(it.str()).join(',')}\n'
-		content += 'backpack=${int(p.backpack)}\n'
+	if gamestate != .level || players[consoleplayer].mo == unsafe { nil } {
+		return
 	}
-	
-	os.write_file(save_path, content) or {
+	os.write_file_array(save_path, p_save_game(description)) or {
 		println('failed to save game: ${err}')
 		return
 	}
@@ -538,4 +425,11 @@ pub fn g_draw_mouse_speed_box() {
 
 pub fn g_vanilla_version_code() int {
 	return doom_version
+}
+
+// What a save is called: the map and the time spent on it.
+pub fn g_save_description() string {
+	name := if gamemode == .commercial { 'MAP${gamemap:02}' } else { 'E${gameepisode}M${gamemap}' }
+	secs := leveltime / ticrate
+	return '${name} ${secs / 60}:${secs % 60:02}'
 }

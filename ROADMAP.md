@@ -28,12 +28,12 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 - HUD messages (tested)
 - Automap of the walls seen so far, with zoom (tested)
 - Main menu over the game, pausing it: new game with the episode and skill menus, load, save, options, quit (tested)
+- Save and load: the whole level, its things and their links, movers, lights, switches and the player, so a loaded game goes on exactly as it would have (tested)
 - Sound effects with distance fade and stereo panning
 - Music: MUS (Doom) and MIDI (Freedoom) songs for levels, the tally and the finale, played by an FM synth with the WAD's GENMIDI instruments (tested)
 
 ## Partial
 
-- Save and load: a save keeps the level, skill and the player's kit, and loading restarts that level with it. Positions, monsters and opened doors are not saved (tested for what it does)
 - Tally screen: kills, items, secrets and time over the episode map, without the animated map or par times
 - Finale: a line of text, then the main menu
 - Face: health, pain, god mode and glancing. No turning toward the attacker and no grin on a weapon pickup
@@ -51,7 +51,6 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 ## Plan
 
 1. Play through the shareware episode in a window and fix what turns up.
-2. Full save and load: things, sectors, lines and movers.
-3. The animated tally screen and the real finale.
-4. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
-5. Demos.
+2. The animated tally screen and the real finale.
+3. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
+4. Demos.

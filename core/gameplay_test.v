@@ -356,29 +356,6 @@ fn test_menu_pauses_and_resumes() {
 	assert players[0].mo != unsafe { nil }
 }
 
-fn test_save_and_load_keep_the_kit() {
-	game_start()
-	path := os.join_path(os.temp_dir(), 'vdoom_test_${os.getpid()}.dsg')
-	defer {
-		os.rm(path) or {}
-	}
-	players[0].health = 63
-	players[0].mo.health = 63
-	players[0].weaponowned[int(WeaponType.shotgun)] = 1
-	players[0].ammo[int(AmmoType.shell)] = 12
-	players[0].armorpoints = 40
-	g_save_game_to(path, 'test')
-	g_init_new(2, 1, 1)
-	assert players[0].health == 100
-	assert players[0].weaponowned[int(WeaponType.shotgun)] == 0
-	g_load_game(path)
-	assert gamestate == .level && gamemap == 1
-	assert players[0].health == 63 && players[0].mo.health == 63
-	assert players[0].weaponowned[int(WeaponType.shotgun)] == 1
-	assert players[0].ammo[int(AmmoType.shell)] == 12
-	assert players[0].armorpoints == 40
-}
-
 // A map without a player start leaves the player unspawned in the reborn
 // state; that must not reload the level every tic.
 fn test_missing_player_start_does_not_reload_forever() {

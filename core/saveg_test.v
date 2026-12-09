@@ -1,0 +1,155 @@
+module core
+
+import os
+
+// Saved games hold the whole level: after loading, the game goes on exactly
+// as it would have without the save.
+
+fn saveg_start(wad_name string) {
+	wad_path := os.join_path(os.dir(@FILE), '..', 'wads', wad_name)
+	assert os.is_file(wad_path), 'missing ${wad_path}'
+	boot()
+	r_init()
+	d_iwad_init(wad_path)
+	i_set_window_enabled(false)
+	i_set_dump_frames(false)
+	mut wad := load_wad_with_options(wad_path, true, true) or { panic(err) }
+	render_demo_frame(mut wad)
+	d_handle_game_action()
+}
+
+// Walks, turns, fires and presses use in a fixed pattern, from tic `from`.
+fn saveg_play(from int, n int) {
+	for i in from .. from + n {
+		netcmds[0] = TicCmd{}
+		netcmds[0].forwardmove = if (i / 70) % 3 == 2 { i8(-25) } else { i8(50) }
+		netcmds[0].angleturn = if (i / 50) % 4 == 1 { i16(700) } else { i16(0) }
+		if (i / 30) % 2 == 0 {
+			netcmds[0].buttons |= u8(bt_attack)
+		}
+		if i % 20 == 0 {
+			netcmds[0].buttons |= u8(bt_use)
+		}
+		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
+	}
+}
+
+// Everything that decides how the game goes on, as text.
+fn saveg_world() string {
+	mut s := []string{}
+	s << 'tic ${leveltime} rnd ${prndindex} state ${gamestate} map ${gamemap}'
+	p := players[0]
+	s << 'player ${p.health} ${p.armorpoints} ${p.readyweapon} ${p.pendingweapon} ${p.ammo} ${p.weaponowned} ${p.killcount} ${p.itemcount} ${p.viewz} ${p.playerstate}'
+	for i, m in mobjs {
+		if m.removed {
+			continue
+		}
+		s << 'mobj ${i} ${m.typ} ${m.x} ${m.y} ${m.z} ${m.angle} ${m.momx} ${m.momy} ${m.momz} ${m.health} ${save_state_index(m.state)} ${m.tics} ${m.flags} ${m.movedir} ${m.movecount} ${m.threshold}'
+	}
+	for sec in sectors {
+		s << 'sector ${sec.floorheight} ${sec.ceilingheight} ${sec.lightlevel} ${sec.special} ${sec.specialdata != unsafe { nil }}'
+	}
+	s << 'specials ${specials.len} buttons ${buttonlist.len}'
+	return s.join('\n')
+}
+
+fn saveg_path() string {
+	return os.join_path(os.temp_dir(), 'vdoom_saveg_test_${os.getpid()}.dsg')
+}
+
+fn saveg_round_trip(wad_name string, before int, after int) {
+	saveg_start(wad_name)
+	saveg_play(0, before)
+	path := saveg_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_save_game_to(path, 'round trip')
+	assert p_save_description(path) == 'round trip'
+	saveg_play(before, after)
+	want := saveg_world()
+	// A fresh game, then the save, then the same tics.
+	g_init_new(0, 1, 1)
+	g_load_game(path)
+	saveg_play(before, after)
+	got := saveg_world()
+	if got != want {
+		wl := want.split('\n')
+		gl := got.split('\n')
+		for i in 0 .. wl.len {
+			if i >= gl.len || wl[i] != gl[i] {
+				eprintln('first difference at line ${i}:\n want ${wl[i]}\n got  ${gl[i] or { '' }}')
+				break
+			}
+		}
+	}
+	assert got == want
+}
+
+fn test_save_round_trip_shareware() {
+	saveg_round_trip('doom1.wad', 35 * 20, 35 * 20)
+}
+
+fn test_save_round_trip_freedoom() {
+	saveg_round_trip('freedoom2.wad', 35 * 15, 35 * 20)
+}
+
+// A save keeps opened doors, moved things and the kit.
+fn test_save_keeps_the_level() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35 * 10)
+	path := saveg_path()
+	defer {
+		os.rm(path) or {}
+	}
+	players[0].health = 63
+	players[0].mo.health = 63
+	players[0].weaponowned[int(WeaponType.shotgun)] = 1
+	players[0].ammo[int(AmmoType.shell)] = 12
+	x, y := players[0].mo.x, players[0].mo.y
+	things := saveg_world()
+	g_save_game_to(path, 'kit')
+	g_init_new(2, 1, 1)
+	assert players[0].health == 100
+	g_load_game(path)
+	assert gamestate == .level && gamemap == 1
+	assert players[0].health == 63 && players[0].mo.health == 63
+	assert players[0].weaponowned[int(WeaponType.shotgun)] == 1
+	assert players[0].ammo[int(AmmoType.shell)] == 12
+	assert players[0].mo.x == x && players[0].mo.y == y
+	assert voidptr(players[0].mo.player) == unsafe { voidptr(&players[0]) }
+	assert saveg_world() == things
+}
+
+// Files that are not saves, or are cut short, are refused and leave the
+// game alone.
+fn test_bad_saves_are_refused() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	path := saveg_path()
+	defer {
+		os.rm(path) or {}
+	}
+	before := saveg_world()
+	os.write_file(path, ' Doom V Save Game\nmap=3\n') or { panic(err) }
+	g_load_game(path)
+	assert saveg_world() == before
+	assert p_save_description(path) == ''
+	g_save_game_to(path, 'whole')
+	data := os.read_bytes(path) or { panic(err) }
+	// Cut short: refused, and the map starts over rather than half loaded.
+	p_load_game(data[..data.len / 2]) or {
+		assert err.msg().contains('damaged')
+		assert gamestate == .level && players[0].mo != unsafe { nil }
+		assert players[0].health == 100 && leveltime == 0
+		return
+	}
+	assert false, 'a cut save loaded'
+}
+
+fn test_save_names_the_map_and_time() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35 * 65)
+	assert g_save_description() == 'E1M1 1:05'
+}
