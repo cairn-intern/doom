@@ -523,12 +523,6 @@ pub fn p_group_lines() {
 				bmapwidth)
 		}
 	}
-	
-	// Generate blockmap bounding boxes for sectors
-	for i in 0 .. numsectors {
-		mut sec := unsafe { &sectors[i] }
-		_ = sec
-	}
 }
 
 fn p_clamp_block(v int, size int) int {
