@@ -201,7 +201,7 @@ pub fn get_next_sector(line &Line, sec &Sector) &Sector {
 	if int(line.flags) & ml_twosided == 0 {
 		return unsafe { nil }
 	}
-	if line.frontsector == sec {
+	if voidptr(line.frontsector) == voidptr(sec) {
 		return line.backsector
 	}
 	return line.frontsector

@@ -102,3 +102,32 @@ fn test_seg_sidedef_invalid_sidenum() {
 	}
 	assert seg.sidedef == unsafe { nil }, 'sidedef should be nil for invalid sidenum'
 }
+
+// Two sectors with the same contents are still two sectors. V compares struct
+// references by value, so a plain != between two sectors that happened to
+// match skipped the line between them while counting, then overran the back
+// sector's line list while filling it (Freedoom E1M3 crashed this way).
+fn test_group_lines_tells_matching_sectors_apart() {
+	numsubsectors = 0
+	numsectors = 2
+	sectors = []Sector{len: 2}
+	v1 := &Vertex{}
+	v2 := &Vertex{
+		x: 64 * frac_unit
+	}
+	numlines = 2
+	lines = []Line{len: 2}
+	for i in 0 .. 2 {
+		lines[i].v1 = v1
+		lines[i].v2 = v2
+	}
+	// A one-sided line of sector 1 comes first, so both sectors hold one
+	// line when the two-sided line between them is counted.
+	lines[0].frontsector = unsafe { &sectors[1] }
+	lines[1].frontsector = unsafe { &sectors[0] }
+	lines[1].backsector = unsafe { &sectors[1] }
+	p_group_lines()
+	assert sectors[0].linecount == 1
+	assert sectors[1].linecount == 2
+	assert totallines == 3
+}

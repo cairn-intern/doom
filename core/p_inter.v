@@ -455,7 +455,7 @@ pub fn p_touch_special_thing(special &Mobj, toucher &Mobj) {
 	}
 	p_remove_mobj(special)
 	player.bonuscount += bonusadd
-	if player == unsafe { &players[consoleplayer] } {
+	if voidptr(player) == unsafe { voidptr(&players[consoleplayer]) } {
 		s_start_sound(unsafe { nil }, int(sound))
 	}
 }
@@ -482,7 +482,7 @@ fn p_kill_mobj(source &Mobj, target &Mobj) {
 			target.flags &= ~mf_solid
 			target.player.playerstate = .dead
 			p_drop_weapon(target.player)
-			if target.player == &players[consoleplayer] && automapactive {
+			if voidptr(target.player) == voidptr(&players[consoleplayer]) && automapactive {
 				// don't die in auto map, switch view prior to dying
 				am_stop()
 			}

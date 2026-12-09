@@ -22,6 +22,7 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 - Doors, locked doors, lifts, floors, stairs, crushers, ceilings, the donut, light effects, switches and buttons, teleporters, walk, use and shoot triggers (manual door tested)
 - Damaging floors, secret sectors, exits and secret exits
 - Level flow: exit, tally screen, next map, secret map routing, restart on death (tested)
+- Every map of `doom1.wad`, `freedoom1.wad` and `freedoom2.wad` loads and survives 30 seconds of walking, shooting and use (tested)
 - Status bar with ammo, health, armor, weapon slots, keys, ammo table and a face that reacts
 - Screen tints for damage, pickups, berserk and the radiation suit
 - HUD messages (tested)

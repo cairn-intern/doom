@@ -149,7 +149,7 @@ fn a_weapon_ready(mut player Player, pos int) {
 		p_set_mobj_state(player.mo, .s_play)
 	}
 	if player.readyweapon == .chainsaw
-		&& player.psprites[pos].state == unsafe { &states[int(StateNum.s_saw)] } {
+		&& voidptr(player.psprites[pos].state) == unsafe { voidptr(&states[int(StateNum.s_saw)]) } {
 		p_sound(player.mo, .sfx_sawidl)
 	}
 	// check for change: if player is dead, put the weapon away

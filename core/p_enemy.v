@@ -58,7 +58,7 @@ fn p_recursive_sound(sec &Sector, soundblocks int) {
 		if openrange <= 0 {
 			continue // closed door
 		}
-		other := if check.frontsector == sec { check.backsector } else { check.frontsector }
+		other := if voidptr(check.frontsector) == voidptr(sec) { check.backsector } else { check.frontsector }
 		if int(check.flags) & ml_soundblock != 0 {
 			if soundblocks == 0 {
 				p_recursive_sound(other, 1)

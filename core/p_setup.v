@@ -454,7 +454,7 @@ pub fn p_group_lines() {
 			li.frontsector.linecount++
 			totallines++
 		}
-		if li.backsector != unsafe { nil } && li.backsector != li.frontsector {
+		if li.backsector != unsafe { nil } && voidptr(li.backsector) != voidptr(li.frontsector) {
 			li.backsector.linecount++
 			totallines++
 		}
@@ -478,7 +478,7 @@ pub fn p_group_lines() {
 			sector.linecount++
 		}
 		
-		if li.backsector != unsafe { nil } && li.frontsector != li.backsector {
+		if li.backsector != unsafe { nil } && voidptr(li.frontsector) != voidptr(li.backsector) {
 			mut sector := li.backsector
 			sector.lines[sector.linecount] = li
 			sector.linecount++

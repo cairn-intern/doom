@@ -490,7 +490,7 @@ fn ptr_aim_traverse(inter &Intercept) bool {
 	}
 	// shoot a thing
 	th := inter.thing
-	if th == shootthing {
+	if voidptr(th) == voidptr(shootthing) {
 		return true // can't shoot self
 	}
 	if th.flags & mf_shootable == 0 {
@@ -570,7 +570,7 @@ fn ptr_shoot_traverse(inter &Intercept) bool {
 	}
 	// shoot a thing
 	th := inter.thing
-	if th == shootthing {
+	if voidptr(th) == voidptr(shootthing) {
 		return true // can't shoot self
 	}
 	if th.flags & mf_shootable == 0 {

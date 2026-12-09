@@ -295,7 +295,7 @@ pub fn ev_do_floor(line &Line, floortype FloorType) bool {
 					if int(ld.flags) & ml_twosided == 0 || ld.backsector == unsafe { nil } {
 						continue
 					}
-					other := if ld.frontsector == sec { ld.backsector } else { ld.frontsector }
+					other := if voidptr(ld.frontsector) == voidptr(sec) { ld.backsector } else { ld.frontsector }
 					if other.floorheight == floor.floordestheight {
 						floor.texture = other.floorpic
 						floor.newspecial = int(other.special)
@@ -338,7 +338,7 @@ pub fn ev_build_stairs(line &Line, typ StairType) bool {
 				if int(ld.flags) & ml_twosided == 0 || ld.backsector == unsafe { nil } {
 					continue
 				}
-				if ld.frontsector != sec {
+				if voidptr(ld.frontsector) != voidptr(sec) {
 					continue
 				}
 				mut tsec := ld.backsector
@@ -378,7 +378,7 @@ pub fn ev_do_donut(line &Line) bool {
 		any = true
 		for i in 0 .. s2.linecount {
 			s3 := s2.lines[i].backsector
-			if s3 == unsafe { nil } || s3 == s1 {
+			if s3 == unsafe { nil } || voidptr(s3) == voidptr(s1) {
 				continue
 			}
 			// spawn rising slime

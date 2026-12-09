@@ -137,7 +137,7 @@ pub fn p_set_mobj_state(mobj &Mobj, first StateNum) bool {
 }
 
 pub fn p_mobj_in_state(mobj &Mobj, state StateNum) bool {
-	return mobj.state == unsafe { &states[int(state)] }
+	return voidptr(mobj.state) == unsafe { voidptr(&states[int(state)]) }
 }
 
 pub fn p_spawn_mobj(x Fixed, y Fixed, z Fixed, typ MobjType) &Mobj {

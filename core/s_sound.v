@@ -192,7 +192,7 @@ pub fn s_start_sound(origin voidptr, sound_id int) {
 	}
 	mo := unsafe { &Mobj(origin) }
 	// The player's own sounds are never faded or panned.
-	if consoleplayer >= 0 && consoleplayer < players.len && players[consoleplayer].mo == mo {
+	if consoleplayer >= 0 && consoleplayer < players.len && voidptr(players[consoleplayer].mo) == voidptr(mo) {
 		vol := f32(snd_sfx_volume) / 15
 		s_play(origin, sound_id, vol, vol)
 		return

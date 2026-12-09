@@ -92,7 +92,7 @@ fn p_death_think(mut player Player) {
 	player.deltaviewheight = 0
 	onground = player.mo.z <= player.mo.floorz
 	p_calc_height(mut player)
-	if player.attacker != unsafe { nil } && player.attacker != player.mo {
+	if player.attacker != unsafe { nil } && voidptr(player.attacker) != voidptr(player.mo) {
 		angle := r_point_to_angle2(player.mo.x, player.mo.y, player.attacker.x, player.attacker.y)
 		delta := angle - player.mo.angle
 		if delta < ang5 || delta > u32(0) - ang5 {
