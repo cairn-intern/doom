@@ -11,7 +11,7 @@ Status as of 2026-12-09, checked by building with V 0.5.3 and running the tests 
 - See-through middle textures (grates, railings, bars)
 - Animated flats and wall textures, scrolling walls
 - Window, keyboard and mouse input, headless frame output, 35 tics a second whatever the display rate
-- Controller on Linux: moving, turning, firing, use, weapons, the menus and the automap (tested)
+- Controller on Linux, PlayStation and Xbox layouts: moving, turning, running, firing, use, weapons, the menus and the automap (tested)
 - The thing, state and sprite tables for every Doom and Doom II thing
 - Map object thinking: momentum, friction, gravity, missiles, states, nightmare respawn
 - Collision: things against walls and each other, steps and drops, sliding along walls

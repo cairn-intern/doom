@@ -3,6 +3,10 @@ module core
 
 import os
 
+#include <sys/ioctl.h>
+
+fn C.ioctl(fd int, request u64, arg voidptr) int
+
 // Game controller input through the Linux joystick devices (/dev/input/js*).
 // The command builder polls the device once per tic and samples the state
 // below. Polling keeps this on the main thread: a thread blocked reading the
@@ -19,24 +23,46 @@ const joy_deadzone = 8000
 // Layout shared by the kernel's PlayStation and Xbox drivers.
 const joy_axis_move_x = 0
 const joy_axis_move_y = 1
+const joy_axis_run = 2 // left trigger
 const joy_axis_turn = 3
-const joy_axis_fire = 5
+const joy_axis_fire = 5 // right trigger
 const joy_axis_pad_x = 6
 const joy_axis_pad_y = 7
-const joy_button_use = 0 // bottom face button: also selects in menus
-const joy_button_back = 1 // right face button: backs out of menus
-const joy_button_weapon = 3 // top face button: next weapon
-const joy_button_prev_weapon = 4 // left bumper
-const joy_button_fire = 5 // right bumper
-const joy_button_map = 6 // Back or Select: the automap
-const joy_button_start = 7 // Start or Options: the menu
 
-// Fastest movement and turn a fully pushed stick asks for, per tic.
+// Buttons by the key code the driver gives them (linux/input-event-codes.h),
+// laid out as in Doom's PlayStation release. Button numbers alone differ
+// between drivers: the PlayStation driver also reports the triggers as
+// buttons, so its later numbers are shifted from the Xbox driver's.
+const joy_button_use = 0x130 // Cross or A: also selects in menus
+const joy_button_back = 0x131 // Circle or B: backs out of menus
+const joy_button_map = 0x133 // Triangle: the automap
+const joy_button_prev_weapon = 0x136 // L1
+const joy_button_weapon = 0x137 // R1: next weapon
+const joy_button_run = 0x138 // L2
+const joy_button_fire = 0x139 // R2
+const joy_button_select = 0x13a // Create, Back or Select: the automap too
+const joy_button_start = 0x13b // Options or Start: the menu
+
+// The Xbox driver's codes in button order, used when the driver's map cannot
+// be read.
+const joy_default_codes = [u16(0x130), 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c,
+	0x13d, 0x13e]
+
+// Asks the driver for the key code of each button number (JSIOCGBTNMAP).
+const joy_ioctl_button_map = u64(0x84006a34)
+const joy_kernel_button_map_len = 512
+
+// Fastest movement and turn a fully pushed stick asks for, per tic; and with
+// run held, as Shift does on the keyboard.
 const joy_move_max = 50
 const joy_turn_max = 1280
+const joy_run_move_max = 127
+const joy_run_turn_max = 2560
 
 __global joy_axes = []int{len: joy_max_axes}
 __global joy_buttons = []bool{len: joy_max_buttons}
+// The key code of each button number.
+__global joy_codes = []u16{len: joy_max_buttons}
 __global joy_file = os.File{}
 __global joy_path = ''
 __global joy_polls = 0
@@ -77,6 +103,32 @@ fn joy_clear() {
 	for i in 0 .. joy_max_buttons {
 		joy_buttons[i] = false
 	}
+}
+
+// Learns from the driver which button number is which, or takes the Xbox
+// driver's order when it will not say.
+fn joy_read_codes(fd int) {
+	mut kmap := []u16{len: joy_kernel_button_map_len}
+	ok := C.ioctl(fd, joy_ioctl_button_map, kmap.data) >= 0
+	for i in 0 .. joy_max_buttons {
+		joy_codes[i] = if ok {
+			kmap[i]
+		} else if i < joy_default_codes.len {
+			joy_default_codes[i]
+		} else {
+			u16(0)
+		}
+	}
+}
+
+// Whether the button with this key code is held.
+fn joy_button(code int) bool {
+	for i in 0 .. joy_max_buttons {
+		if joy_buttons[i] && int(joy_codes[i]) == code {
+			return true
+		}
+	}
+	return false
 }
 
 // Stick position past the dead zone, scaled to -limit..limit.
@@ -125,6 +177,7 @@ pub fn i_joystick_poll() {
 		}
 		// 'n' opens without blocking, so reads return at once when idle.
 		joy_file = os.open_file(path, 'rn') or { return }
+		joy_read_codes(joy_file.fd)
 		joy_path = path
 	}
 	for {
@@ -144,18 +197,22 @@ pub fn i_joystick_poll() {
 }
 
 // Adds the controller to a command: left stick moves and strafes, right stick
-// turns, the d-pad moves and turns, the right trigger or bumper fires, and
-// the bottom face button is use. Keys that are held still win where both
-// ask for the same thing.
+// turns, the d-pad moves and turns, the left trigger runs, the right trigger
+// fires, the bottom face button is use and the right bumper steps to the next
+// weapon. Keys that are held still win where both ask for the same thing.
 fn g_add_joystick(mut cmd TicCmd) {
-	mut forward := -joy_scaled(joy_axes[joy_axis_move_y], joy_move_max)
-	side := joy_scaled(joy_axes[joy_axis_move_x], joy_move_max)
-	mut turn := -joy_scaled(joy_axes[joy_axis_turn], joy_turn_max)
+	// A trigger rests at the bottom of its range and reads positive past half.
+	run := joy_axes[joy_axis_run] > 0 || joy_button(joy_button_run)
+	move_max := if run { joy_run_move_max } else { joy_move_max }
+	turn_max := if run { joy_run_turn_max } else { joy_turn_max }
+	mut forward := -joy_scaled(joy_axes[joy_axis_move_y], move_max)
+	side := joy_scaled(joy_axes[joy_axis_move_x], move_max)
+	mut turn := -joy_scaled(joy_axes[joy_axis_turn], turn_max)
 	if joy_axes[joy_axis_pad_y] != 0 {
-		forward = if joy_axes[joy_axis_pad_y] < 0 { joy_move_max } else { -joy_move_max }
+		forward = if joy_axes[joy_axis_pad_y] < 0 { move_max } else { -move_max }
 	}
 	if joy_axes[joy_axis_pad_x] != 0 {
-		turn = if joy_axes[joy_axis_pad_x] < 0 { joy_turn_max } else { -joy_turn_max }
+		turn = if joy_axes[joy_axis_pad_x] < 0 { turn_max } else { -turn_max }
 	}
 	if cmd.forwardmove == 0 {
 		cmd.forwardmove = i8(forward)
@@ -171,24 +228,23 @@ fn g_add_joystick(mut cmd TicCmd) {
 	} else {
 		total
 	})
-	// A trigger rests at the bottom of its range and reads positive past half.
-	if joy_axes[joy_axis_fire] > 0 || joy_buttons[joy_button_fire] {
+	if joy_axes[joy_axis_fire] > 0 || joy_button(joy_button_fire) {
 		cmd.buttons |= 1 // BT_ATTACK
 	}
 	// A press that chose a menu item is not also a use, even when the game it
 	// started is running before the button comes up.
-	if !joy_buttons[joy_button_use] {
+	if !joy_button(joy_button_use) {
 		joy_use_blocked = false
 	}
-	if joy_buttons[joy_button_use] && !menuactive && !joy_use_blocked {
+	if joy_button(joy_button_use) && !menuactive && !joy_use_blocked {
 		cmd.buttons |= 2 // BT_USE
 	}
 	// One press steps to the next weapon the player owns; not from a menu, where
 	// the request would wait and change the weapon of the game it starts.
-	if joy_buttons[joy_button_weapon] && !joy_weapon_down && !menuactive {
+	if joy_button(joy_button_weapon) && !joy_weapon_down && !menuactive {
 		joy_cycle_weapon(1)
 	}
-	joy_weapon_down = joy_buttons[joy_button_weapon]
+	joy_weapon_down = joy_button(joy_button_weapon)
 }
 
 // True on the poll a control goes down.
@@ -203,12 +259,12 @@ const joy_repeat_delay = 12
 const joy_repeat_every = 4
 
 // Turns controller presses into the key events the menu and the automap
-// read: Start opens and closes the menu, Back or Select toggles the automap,
-// and in the menu the d-pad or left stick moves, the bottom face button
-// selects and the right face button backs out. The left bumper steps back a
-// weapon.
+// read: Options or Start opens and closes the menu, Triangle (or Create, Back
+// or Select) toggles the automap, and in the menu the d-pad or left stick
+// moves, the bottom face button selects and the right face button backs out.
+// The left bumper steps back a weapon.
 pub fn joy_post_events() {
-	if joy_pressed('start', joy_buttons[joy_button_start]) {
+	if joy_pressed('start', joy_button(joy_button_start)) {
 		joy_post_key(key_escape)
 	}
 	if menuactive {
@@ -223,23 +279,23 @@ pub fn joy_post_events() {
 		} else {
 			joy_menu_hold = 0
 		}
-		if joy_pressed('select', joy_buttons[joy_button_use]) {
+		if joy_pressed('select', joy_button(joy_button_use)) {
 			joy_post_key(key_enter)
 			joy_use_blocked = true
 		}
-		if joy_pressed('back', joy_buttons[joy_button_back]) {
+		if joy_pressed('back', joy_button(joy_button_back)) {
 			joy_post_key(key_backspace)
 		}
 		return
 	}
 	joy_menu_hold = 0
 	// A button held into or out of the menu must not count as a new press.
-	joy_held['select'] = joy_buttons[joy_button_use]
-	joy_held['back'] = joy_buttons[joy_button_back]
-	if gamestate == .level && joy_pressed('map', joy_buttons[joy_button_map]) {
+	joy_held['select'] = joy_button(joy_button_use)
+	joy_held['back'] = joy_button(joy_button_back)
+	if gamestate == .level && joy_pressed('map', joy_button(joy_button_map) || joy_button(joy_button_select)) {
 		joy_post_key(key_tab)
 	}
-	if joy_pressed('prev', joy_buttons[joy_button_prev_weapon]) {
+	if joy_pressed('prev', joy_button(joy_button_prev_weapon)) {
 		joy_cycle_weapon(-1)
 	}
 }

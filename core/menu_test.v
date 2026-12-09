@@ -69,8 +69,27 @@ fn test_episode_menu_picks_the_episode() {
 	assert players[0].mo != unsafe { nil }
 }
 
-fn joy_set_button(n int, down bool) {
-	joy_buttons[n] = down
+// The key codes the PlayStation driver gives a DualSense's buttons, in
+// button order, as read from one.
+const dualsense_codes = [u16(0x130), 0x131, 0x133, 0x134, 0x136, 0x137, 0x138, 0x139, 0x13a,
+	0x13b, 0x13c, 0x13d, 0x13e]
+
+// Takes a controller whose buttons have these codes, all let go.
+fn joy_use_layout(codes []u16) {
+	joy_clear()
+	joy_held.clear()
+	for i in 0 .. joy_max_buttons {
+		joy_codes[i] = if i < codes.len { codes[i] } else { u16(0) }
+	}
+}
+
+// Holds or lets go of the button with this key code.
+fn joy_hold(code int, down bool) {
+	joy_buttons[joy_codes.index(u16(code))] = down
+}
+
+fn joy_set_button(code int, down bool) {
+	joy_hold(code, down)
 	joy_post_events()
 	d_process_events()
 }
@@ -78,8 +97,7 @@ fn joy_set_button(n int, down bool) {
 // The controller runs the menus and the automap and steps back a weapon.
 fn test_controller_menus_and_buttons() {
 	menu_game_start('doom1.wad')
-	joy_clear()
-	joy_held.clear()
+	joy_use_layout(joy_default_codes)
 	// Start opens the menu; the d-pad moves, holding it repeats.
 	joy_set_button(joy_button_start, true)
 	joy_set_button(joy_button_start, false)
@@ -128,6 +146,60 @@ fn test_controller_menus_and_buttons() {
 	joy_set_button(joy_button_prev_weapon, true)
 	assert weapon_request == int(WeaponType.shotgun)
 	weapon_request = -1
+	joy_clear()
+}
+
+// A DualSense also reports its triggers as buttons, which moves Options and
+// the buttons after it. Pressed by the numbers it reports, R2 fires and does
+// not open the menu, R1 steps to the next weapon and does not fire, L2 runs,
+// Triangle shows the automap and Options opens the menu.
+fn test_dualsense_buttons() {
+	menu_game_start('doom1.wad')
+	joy_use_layout(dualsense_codes)
+	joy_weapon_down = false
+	weapon_request = -1
+	players[0].weaponowned[int(WeaponType.shotgun)] = 1
+	players[0].readyweapon = .pistol
+	joy_buttons[7] = true // R2
+	joy_post_events()
+	d_process_events()
+	assert !menuactive
+	mut fire := TicCmd{}
+	g_add_joystick(mut fire)
+	assert fire.buttons & 1 != 0
+	joy_buttons[7] = false
+	joy_buttons[5] = true // R1
+	mut next := TicCmd{}
+	g_add_joystick(mut next)
+	assert next.buttons & 1 == 0
+	assert weapon_request == int(WeaponType.shotgun)
+	weapon_request = -1
+	joy_buttons[5] = false
+	joy_buttons[6] = true // L2, with the left stick fully up
+	joy_axes[joy_axis_move_y] = -joy_axis_max
+	mut run := TicCmd{}
+	g_add_joystick(mut run)
+	assert run.forwardmove == joy_run_move_max
+	joy_buttons[6] = false
+	joy_axes[joy_axis_move_y] = 0
+	joy_buttons[2] = true // Triangle
+	joy_post_events()
+	d_process_events()
+	assert automapactive
+	joy_buttons[2] = false
+	joy_post_events()
+	joy_buttons[2] = true
+	joy_post_events()
+	d_process_events()
+	assert !automapactive
+	joy_buttons[2] = false
+	joy_buttons[9] = true // Options
+	joy_post_events()
+	d_process_events()
+	assert menuactive
+	joy_buttons[9] = false
+	joy_post_events()
+	menu_key(key_escape)
 	joy_clear()
 }
 
@@ -205,12 +277,11 @@ fn test_episode_menu_stops_at_a_gap() {
 // The press that picks the skill does not also press use in the new game.
 fn test_menu_select_is_not_a_use() {
 	menu_game_start('doom1.wad')
-	joy_clear()
-	joy_held.clear()
+	joy_use_layout(joy_default_codes)
 	menu_key(key_escape)
 	menu_key(key_enter) // New Game, then the skill menu
 	assert render_menu_screen == .skill
-	joy_buttons[joy_button_use] = true
+	joy_hold(joy_button_use, true)
 	mut in_menu := TicCmd{}
 	g_add_joystick(mut in_menu)
 	assert in_menu.buttons & 2 == 0
@@ -221,10 +292,10 @@ fn test_menu_select_is_not_a_use() {
 	mut held := TicCmd{}
 	g_add_joystick(mut held)
 	assert held.buttons & 2 == 0
-	joy_buttons[joy_button_use] = false
+	joy_hold(joy_button_use, false)
 	mut up := TicCmd{}
 	g_add_joystick(mut up)
-	joy_buttons[joy_button_use] = true
+	joy_hold(joy_button_use, true)
 	mut again := TicCmd{}
 	g_add_joystick(mut again)
 	assert again.buttons & 2 != 0
@@ -251,12 +322,12 @@ fn test_controller_steps_back_from_the_chainsaw() {
 // The next weapon button does nothing while a menu is open.
 fn test_next_weapon_waits_for_the_menu_to_close() {
 	menu_game_start('doom1.wad')
-	joy_clear()
+	joy_use_layout(joy_default_codes)
 	joy_weapon_down = false
 	weapon_request = -1
 	menu_key(key_escape)
 	assert menuactive
-	joy_buttons[joy_button_weapon] = true
+	joy_hold(joy_button_weapon, true)
 	mut cmd := TicCmd{}
 	g_add_joystick(mut cmd)
 	assert weapon_request == -1
