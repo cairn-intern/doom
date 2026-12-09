@@ -102,6 +102,9 @@ pub fn d_iwad_init(path string) {
 		// Fall back to doom defaults when unknown.
 		set_game_identity(.doom, .indetermined, d_game_mission_string(.doom))
 		iwad_detected = false
+		if iwad_path != '' {
+			w_reset_wad_caches()
+		}
 		iwad_path = ''
 		iwad_checksum = 0
 		return

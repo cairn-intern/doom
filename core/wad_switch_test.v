@@ -26,3 +26,15 @@ fn test_switching_wads_reloads_textures() {
 	wad := get_iwad() or { panic('no iwad') }
 	assert wad.path == wad_switch_path('freedoom1.wad')
 }
+
+// A WAD the engine does not recognize also drops the previous IWAD's data.
+fn test_unknown_wad_drops_the_old_data() {
+	d_iwad_init(wad_switch_path('doom1.wad'))
+	load_tex_defs()
+	assert pnames_list.len > 0
+	d_iwad_init('/nonexistent/unknown.wad')
+	assert iwad_path == ''
+	assert pnames_list.len == 0
+	assert !tex_wad_loaded
+	d_iwad_init(wad_switch_path('doom1.wad'))
+}
