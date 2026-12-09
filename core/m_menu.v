@@ -40,7 +40,7 @@ pub fn m_responder(ev &Event) bool {
 			render_menu_move(1)
 			return true
 		}
-		key_enter {
+		key_enter, int(` `) {
 			render_menu_activate()
 			return true
 		}
