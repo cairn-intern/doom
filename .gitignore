@@ -21,14 +21,8 @@ _deps
 config.h
 libdoom.a
 *.o
-chocolate-doom/src/doom/doom_v/
-chocolate-doom/src/doom/doomv
 
 # ignore local Doom resource files:
-vdoom/vdoom
-vdoom/vdoom_test
+/vdoom
+/doom
 out/
-vdoom/main
-src/*
-!src/*.v
-!src/TRANSLATION_INDEX.md

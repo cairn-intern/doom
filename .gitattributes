@@ -3,4 +3,3 @@
 
 # Ignore build artifacts
 *.o linguist-vendored
-vdoom/vdoom_test linguist-vendored

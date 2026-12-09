@@ -1,89 +1,62 @@
-# DOOM.v - A V Language Reimplementation of DOOM
+# DOOM.v
 
-A ground-up rewrite of DOOM (based on crispy-doom) in the [V programming language](https://vlang.io/).
+A port of the Doom engine to the [V programming language](https://vlang.io/), written by hand in V. It is a derivative of the GPL Doom source (by way of [crispy-doom](https://github.com/fabiangreffrath/crispy-doom)) and is licensed under the GPL, see [LICENSE](LICENSE).
+
+The repository contains only V. The machine-translated C that upstream [vlang/doom](https://github.com/vlang/doom) ships is not part of this port.
 
 ## Status
 
-**In Progress** - This is an ongoing effort to translate crispy-doom from C to V.
+Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, the automap and the between-level tally. There is no music, saving only keeps your level and kit, and demos and multiplayer are not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
 
-Current capabilities:
-- WAD file loading and parsing
-- Basic frame rendering to PPM files
-- Core game structures and types
-- Player physics (movement, thrust, view height)
-- Map object (Mobj) system
-- Enemy AI stubs
-- Sound/music enums defined
-
-## Project Structure
+## Layout
 
 ```
-doom/
-├── vdoom/                  # Pure V implementation
-│   ├── main.v             # Entry point
-│   ├── core/              # Core game engine (105 .v files)
-│   │   ├── p_user.v       # Player controls
-│   │   ├── p_mobj.v       # Map objects
-│   │   ├── p_enemy.v      # Enemy AI
-│   │   ├── p_inter.v      # Game interactions
-│   │   ├── r_main.v       # Rendering
-│   │   └── ...
-│   ├── engine/            # Rendering engine (empty)
-│   ├── io/                # I/O stubs (empty)
-│   └── platform/          # Platform code (empty)
-├── wads/                  # Game WAD files
-│   └── doom1.wad
-└── crispy-doom/           # Original C implementation (reference)
+main.v       entry point and command line
+core/        the engine
+wads/        doom1.wad (shareware) and Freedoom
 ```
 
 ## Building
 
-### Prerequisites
+You need a current V compiler (tested with V 0.5.2). The only C libraries are the ones V's own `gg` and `sokol.audio` modules use for the window and for sound. On Linux that means the ALSA development headers (`libasound2-dev` on Debian and Ubuntu) next to the usual X11 or Wayland ones.
 
-- V compiler (latest version)
-- SDL2 development libraries (for full DOOM)
-- A DOOM WAD file (doom1.wad, doom.wad, etc.)
-
-### Building the MVP
-
-```bash
-cd vdoom
-v -enable-globals -o vdoom_test main.v
+```
+v -enable-globals -o vdoom .
 ```
 
-### Running
+Add `-prod` for an optimized build.
 
-```bash
-# Run with default WAD
-./vdoom_test
+## Running
 
-# Specify a WAD file
-./vdoom_test -iwad ./wads/doom1.wad
-
-# Show help
-./vdoom_test -help
+```
+./vdoom --window --loop          # play in a window
+./vdoom                          # headless: writes frames to out/vdoom_frame_*.ppm
+./vdoom --help                   # all options
 ```
 
-Output frames are written to `out/vdoom_frame_*.ppm`.
+Controls: arrows or WASD to move and turn, Shift to run, Alt with left or right to strafe, Ctrl to fire, Space to open doors and press switches, 1 to 8 to pick a weapon, Tab for the automap (`=` and `-` zoom it). Click the window to capture the mouse: it turns, and the left button fires. Escape releases the mouse and opens the menu, which pauses the game.
 
-## Why V?
+Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafes, right stick turns, the d-pad moves and turns, the right trigger or bumper fires, the bottom face button is use, the top face button steps to the next weapon. It can be plugged in while the game runs.
 
-V is a fast, compiled language with:
-- C interoperability
-- No null pointer exceptions
-- Built-in serialization
-- Cross-platform support
-- 25x faster compilation than C
+Saves go to `~/.vdoom/`. A save records the level, skill and everything you carry. Loading it starts that level from the beginning with that kit, not from where you stood.
 
-## Goals
+Sound effects play in window mode only. There is no music.
 
-The ultimate goal is a fully playable DOOM engine written entirely in V that is:
-- Binary compatible with crispy-doom
-- Feature-complete with all original DOOM functionality
-- Easier to maintain and extend than the C original
+Without a WAD argument it picks one from `wads/`. To build and run in one step:
+
+```
+v -enable-globals -prod run . --window --loop
+```
+
+`run_vdoom.sh` does the same with an unoptimized build.
+
+## Tests
+
+```
+v -enable-globals test core
+```
 
 ## References
 
-- [crispy-doom](https://github.com/fabiangreffrath/crispy-doom) - Original C source
-- [V Programming Language](https://vlang.io/)
-- [DOOM Wiki](https://doomwiki.org/)
+- [crispy-doom](https://github.com/fabiangreffrath/crispy-doom), the C source this port follows
+- [Doom Wiki](https://doomwiki.org/)
