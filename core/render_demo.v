@@ -206,8 +206,7 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 					draw_menu_patch(mut wad, 'M_LSCNTR', render_menu_x + i * 8, sy + 7)
 				}
 				draw_menu_patch(mut wad, 'M_LSRGHT', render_menu_x + savestringsize * 8, sy + 7)
-				desc := p_save_description(g_save_slot_path(slot))
-				hu_draw_text(render_menu_x, sy, if desc == '' { 'EMPTY SLOT' } else { desc.to_upper() })
+				hu_draw_text(render_menu_x, sy, g_save_slot_label(slot))
 			}
 		}
 		.episode {

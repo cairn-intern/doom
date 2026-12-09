@@ -212,3 +212,21 @@ fn test_failed_save_keeps_the_old_one() {
 	g_save_game_to(path, 'new')
 	assert os.read_bytes(path) or { panic(err) } == old
 }
+
+// The menus tell an empty slot from one holding a file they cannot read,
+// such as a save from before this format.
+fn test_slot_labels() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	dir := os.join_path(os.temp_dir(), 'vdoom_slots_${os.getpid()}')
+	save_dir = dir
+	defer {
+		save_dir = ''
+		os.rmdir_all(dir) or {}
+	}
+	g_save_game(0, 'E1M1 0:01')
+	os.write_file(g_save_slot_path(1), ' Doom V Save Game\nmap=3\n') or { panic(err) }
+	assert g_save_slot_label(0) == 'E1M1 0:01'
+	assert g_save_slot_label(1) == 'UNREADABLE SAVE'
+	assert g_save_slot_label(2) == 'EMPTY SLOT'
+}

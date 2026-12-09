@@ -183,13 +183,20 @@ pub fn g_load_game(name string) {
 pub fn g_do_load_game() {
 }
 
+// Where saves go; tests point it elsewhere so they leave real saves alone.
+__global save_dir = ''
+
+fn g_save_dir() string {
+	return if save_dir != '' { save_dir } else { os.join_path(os.home_dir(), '.vdoom') }
+}
+
 // The file a save slot lives in.
 pub fn g_save_slot_path(slot int) string {
-	return os.join_path(os.home_dir(), '.vdoom', 'save${slot}.dsg')
+	return os.join_path(g_save_dir(), 'save${slot}.dsg')
 }
 
 pub fn g_save_game(slot int, description string) {
-	os.mkdir_all(os.join_path(os.home_dir(), '.vdoom')) or {}
+	os.mkdir_all(g_save_dir()) or {}
 	g_save_game_to(g_save_slot_path(slot), description)
 }
 
@@ -442,4 +449,15 @@ pub fn g_save_description() string {
 	name := if gamemode == .commercial { 'MAP${gamemap:02}' } else { 'E${gameepisode}M${gamemap}' }
 	secs := leveltime / ticrate
 	return '${name} ${secs / 60}:${secs % 60:02}'
+}
+
+// What the load and save menus show for a slot.
+pub fn g_save_slot_label(slot int) string {
+	path := g_save_slot_path(slot)
+	if !os.exists(path) {
+		return 'EMPTY SLOT'
+	}
+	desc := p_save_description(path)
+	// An old save from this port, or a file that is not a save at all.
+	return if desc == '' { 'UNREADABLE SAVE' } else { desc.to_upper() }
 }
