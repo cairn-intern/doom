@@ -10,7 +10,7 @@ __global mouse_turn = f32(0)
 __global mouse_fire = false
 
 // The clock tic the window loop has run the game up to.
-__global window_last_tic = 0
+__global window_last_tic = -1 // -1 until the first frame
 
 const window_max_catchup = 5
 
@@ -73,7 +73,7 @@ fn (mut app WindowApp) frame() {
 	// The game runs at 35 tics a second whatever the display rate. After a
 	// stall, catch up a few tics and drop the rest.
 	now := i_get_time()
-	if window_last_tic == 0 || now - window_last_tic > window_max_catchup {
+	if window_last_tic < 0 || now - window_last_tic > window_max_catchup {
 		window_last_tic = now - 1
 	}
 	for window_last_tic < now {
