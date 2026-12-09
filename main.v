@@ -26,6 +26,12 @@ fn main() {
 	mut aspect_arg := 'doom43'
 	mut colormap_level_arg := 0
 	mut debug_input_flag := false
+	mut playdemo_name := ''
+	mut timedemo_name := ''
+	mut record_path := ''
+	mut warp_episode := 0
+	mut warp_map := 0
+	mut skill_arg := 0
 
 	for i := 0; i < args.len; i++ {
 		arg := args[i]
@@ -115,6 +121,37 @@ fn main() {
 			}
 			'--menu' {
 				show_menu = true
+			}
+			'--playdemo', '--timedemo', '--record', '--skill' {
+				if i + 1 >= args.len {
+					eprintln('error: missing value for ${arg}')
+					print_usage()
+					return
+				}
+				match arg {
+					'--playdemo' { playdemo_name = args[i + 1] }
+					'--timedemo' { timedemo_name = args[i + 1] }
+					'--record' { record_path = args[i + 1] }
+					else { skill_arg = args[i + 1].int() }
+				}
+				i++
+			}
+			'--warp' {
+				// An episode and map, or just a map for Doom II style IWADs.
+				if i + 1 >= args.len {
+					eprintln('error: missing value for ${arg}')
+					print_usage()
+					return
+				}
+				if i + 2 < args.len && args[i + 2].len > 0 && args[i + 2][0].is_digit() {
+					warp_episode = args[i + 1].int()
+					warp_map = args[i + 2].int()
+					i += 2
+				} else {
+					warp_episode = 1
+					warp_map = args[i + 1].int()
+					i++
+				}
 			}
 			'--scale' {
 				if i + 1 >= args.len {
@@ -257,6 +294,28 @@ fn main() {
 	} else {
 		core.render_demo_frame(mut wad)
 	}
+	// What to start: a demo, a recording, a map, or in a window the title
+	// screen with its demos. Skills count from 1 as in Doom's -skill.
+	skill := if skill_arg >= 1 && skill_arg <= 5 { skill_arg - 1 } else { 2 }
+	episode := if warp_episode > 0 { warp_episode } else { 1 }
+	mapnum := if warp_map > 0 { warp_map } else { 1 }
+	demo_only := timedemo_name != '' || playdemo_name != ''
+	if timedemo_name != '' {
+		core.g_time_demo(timedemo_name)
+	} else if playdemo_name != '' {
+		core.g_play_demo(playdemo_name)
+	} else if record_path != '' {
+		core.g_record_demo(record_path, skill, episode, mapnum)
+	} else if warp_map > 0 || skill_arg > 0 {
+		core.g_defered_init_new(skill, episode, mapnum)
+	} else if show_window && loop_forever && !show_menu {
+		core.d_start_title()
+	}
+	if demo_only && !show_window {
+		// Headless: play it through without writing frames, then quit.
+		core.i_set_dump_frames(false)
+		core.d_demo_loop()
+	}
 	// Process deferred game action (e.g. new game) so level loads
 	core.d_handle_game_action()
 	// Render a game frame to verify 3D rendering works
@@ -398,6 +457,11 @@ fn print_usage() {
 	println('  --animate            animate the frame in window mode')
 	println('  --interpic           render INTERPIC (if present)')
 	println('  --menu               render the main menu overlay (if patches exist)')
+	println('  --playdemo <name>    play a demo lump (DEMO1) or .lmp file, then quit')
+	println('  --timedemo <name>    play a demo as fast as it goes and print the time')
+	println('  --record <file>      record a demo of a new game to <file> (.lmp)')
+	println('  --warp <e> <m>       start on episode e, map m (or --warp <m>)')
+	println('  --skill <1-5>        skill for --warp and --record (default 3)')
 	println('  --scale <n>          integer window scale (default 3)')
 	println('  --gamma <g>          palette gamma (default 1.2, higher is darker)')
 	println('  --aspect <mode>      native|doom43 (default doom43)')

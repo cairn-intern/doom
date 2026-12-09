@@ -448,7 +448,10 @@ pub fn p_load_game(data []u8) ! {
 	if r.bad || skill < 0 || skill > sk_nightmare || episode < 1 || mapnum < 1 {
 		return error('damaged save header')
 	}
-	backup := if gamestate == .level && players[0].mo != unsafe { nil } {
+	// From the title screen or a demo there is no game of the player's own
+	// to keep.
+	attract := demoplayback || gamestate == .demoscreen
+	backup := if !attract && gamestate == .level && players[0].mo != unsafe { nil } {
 		p_save_game('')
 	} else {
 		[]u8{}
@@ -465,11 +468,16 @@ pub fn p_load_game(data []u8) ! {
 	p_load_level_state(mut r) or {
 		if backup.len > 0 {
 			p_load_game(backup) or { p_restart_map(episode, mapnum, skill) }
+		} else if attract {
+			demoplayback = false
+			d_start_title()
 		} else {
 			p_restart_map(episode, mapnum, skill)
 		}
 		return err
 	}
+	demoplayback = false
+	usergame = true
 	set_game_state(.level)
 }
 

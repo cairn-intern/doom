@@ -6,7 +6,7 @@ The repository contains only V. The machine-translated C that upstream [vlang/do
 
 ## Status
 
-Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, music, the automap, the between-level tally and saved games. Saving and loading keep the whole level. Demos and multiplayer are not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
+Playable. The shareware episode runs with monsters, weapons, items, doors, lifts, switches, teleporters, sound effects, music, the automap, the between-level tally, saved games, demos and the title screen loop. Saving and loading keep the whole level. Demos record and play in the Doom 1.9 format, but the demos in the IWADs drift out of step with the original game partway through. Multiplayer is not there. See [ROADMAP.md](ROADMAP.md) for what works and what is missing.
 
 ## Layout
 
@@ -29,7 +29,11 @@ Add `-prod` for an optimized build.
 ## Running
 
 ```
-./vdoom --window --loop          # play in a window
+./vdoom --window --loop          # title screen and demos in a window; any key for the menu
+./vdoom --window --loop --warp 1 3 --skill 4   # straight into E1M3 on Ultra-Violence
+./vdoom --window --loop --record mine.lmp     # record a demo of a new game until you quit
+./vdoom --window --loop --playdemo mine.lmp   # play a demo (a file or a lump such as DEMO1)
+./vdoom --timedemo DEMO1        # headless: play a demo as fast as it goes and print the time
 ./vdoom                          # headless: writes frames to out/vdoom_frame_*.ppm
 ./vdoom --help                   # all options
 ```
@@ -39,6 +43,8 @@ Controls: arrows or WASD to move and turn, Shift to run, Alt with left or right 
 Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafes, right stick turns, the d-pad moves and turns, the right trigger or bumper fires, the bottom face button is use, the top face button steps to the next weapon and the left bumper to the previous one. Start opens and closes the menu, where the d-pad or left stick moves, the bottom face button selects and the right one backs out. Back or Select toggles the automap. It can be plugged in while the game runs.
 
 Saves go to `~/.vdoom/`, eight slots named for the map and the time spent on it. A save holds the whole level as it stands: where you are, every monster and item, opened doors, moving lifts and lights, and everything you carry. Loading it carries on from that moment. Saves from earlier versions of this port, which kept only the kit, are not read and show as UNREADABLE SAVE. A save that turns out damaged is refused with a message, and the game you were playing carries on.
+
+Demos use the Doom 1.9 format. A recording is written when you quit. The engine does not yet play the game exactly as the original does, so the demos in the IWADs drift out of step (the recorded player ends up walking into walls or dying), and demos recorded here would drift the same way in other ports. Demos recorded with this engine play back exactly in it.
 
 Sound effects and music play in window mode only. Music comes from a built-in FM synth that uses the WAD's own GENMIDI instruments, the way Doom's OPL music sounds, and plays both MUS (Doom) and MIDI (Freedoom) songs.
 

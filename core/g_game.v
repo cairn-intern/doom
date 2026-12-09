@@ -7,7 +7,6 @@ __global vanilla_savegame_limit = 0
 __global vanilla_demo_limit = 0
 __global oldgamestate = GameState.level
 __global timingdemo = false
-__global starttime = 0
 // The map just finished and the one the intermission leads to.
 // The weapon slot a key or button asked for, or -1.
 __global weapon_request = -1
@@ -124,6 +123,9 @@ pub fn g_handle_game_action() {
 			.worlddone {
 				g_do_world_done()
 			}
+			.playdemo {
+				g_do_play_demo()
+			}
 			else {
 				set_game_action(.nothing)
 			}
@@ -141,8 +143,10 @@ pub fn g_init_new(skill int, episode int, mapnum int) {
 	gamemap = mapnum
 	paused = false
 	render_show_menu = false
+	usergame = true
+	demoplayback = false
 	p_init()
-	respawnmonsters = skill == sk_nightmare
+	respawnmonsters = skill == sk_nightmare || respawnparm
 	m_clear_random()
 	if players.len > 0 && playeringame.len > 0 {
 		playeringame[0] = true
@@ -159,10 +163,6 @@ pub fn g_defered_init_new(skill int, episode int, mapnum int) {
 	ep, mp := d_clamp_episode_map(mission, game_mode(), episode, mapnum)
 	set_start_params(skill, ep, mp)
 	set_game_action(.newgame)
-}
-
-pub fn g_defered_play_demo(demo string) {
-	_ = demo
 }
 
 // Loads a saved game and closes the menu. A file that is missing or not a
@@ -202,7 +202,8 @@ pub fn g_save_game(slot int, description string) {
 
 // Saves the level being played. Only a game in progress can be saved.
 pub fn g_save_game_to(save_path string, description string) {
-	if gamestate != .level || players[consoleplayer].mo == unsafe { nil } {
+	if gamestate != .level || players[consoleplayer].mo == unsafe { nil }
+		|| !usergame || demoplayback {
 		return
 	}
 	// Written beside the slot and moved over it, so a write that fails
@@ -219,25 +220,6 @@ pub fn g_save_game_to(save_path string, description string) {
 		return
 	}
 	println('game saved to ${save_path}')
-}
-
-pub fn g_record_demo(name string) {
-	_ = name
-}
-
-pub fn g_begin_recording() {
-}
-
-pub fn g_play_demo(name string) {
-	_ = name
-}
-
-pub fn g_time_demo(name string) {
-	_ = name
-}
-
-pub fn g_check_demo_status() bool {
-	return false
 }
 
 pub fn g_exit_level() {
@@ -371,15 +353,25 @@ pub fn g_ticker() {
 	for i in 0 .. maxplayers {
 		if i < playeringame.len && playeringame[i] && i < netcmds.len && i < players.len {
 			players[i].cmd = netcmds[i]
+			if demoplayback {
+				g_read_demo_ticcmd(mut players[i].cmd)
+			}
+			if demorecording {
+				g_write_demo_ticcmd(mut players[i].cmd)
+			}
 		}
 	}
 	if paused {
 		return
 	}
-	if timingdemo && starttime == 0 {
-		starttime = i_get_time_ms()
+	if demoplayback {
+		demo_tics++
 	}
-	p_ticker()
+	if gamestate == .demoscreen {
+		d_page_ticker()
+	} else {
+		p_ticker()
+	}
 	if gamestate == .level {
 		st_ticker()
 		hu_ticker()
@@ -395,6 +387,17 @@ pub fn g_ticker() {
 }
 
 pub fn g_responder(ev &Event) bool {
+	// Any key during the attract loop brings up the menu.
+	if gameaction == .nothing && !singledemo && (demoplayback || gamestate == .demoscreen) {
+		if ev.typ == .keydown || ev.typ == .mouse || ev.typ == .joystick {
+			if ev.typ != .keydown && ev.data1 == 0 {
+				return false
+			}
+			m_start_control_panel()
+			return true
+		}
+		return false
+	}
 	if gamestate != .level {
 		return false
 	}

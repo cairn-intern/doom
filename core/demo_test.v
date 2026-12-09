@@ -1,0 +1,211 @@
+module core
+
+import os
+
+// Demos: what is recorded plays back to the same game, the IWAD demos play
+// through, and the title screen cycles through pages and demos.
+
+fn demo_start(wad_name string) {
+	wad_path := os.join_path(os.dir(@FILE), '..', 'wads', wad_name)
+	assert os.is_file(wad_path), 'missing ${wad_path}'
+	boot()
+	r_init()
+	d_iwad_init(wad_path)
+	i_set_window_enabled(false)
+	i_set_dump_frames(false)
+	mut wad := load_wad_with_options(wad_path, true, true) or { panic(err) }
+	render_demo_frame(mut wad)
+	d_handle_game_action()
+	// A demo that ended in an earlier test queued the next title page.
+	advancedemo = false
+	demosequence = -1
+}
+
+// One tic as the game loop runs it.
+fn demo_tic() {
+	d_handle_game_action()
+	loop_interface.run_tic(netcmds, playeringame)
+	gametic++
+}
+
+// Walks, turns by amounts that are not whole bytes, fires and uses.
+fn demo_input(i int) {
+	netcmds[0] = TicCmd{}
+	netcmds[0].forwardmove = if (i / 70) % 3 == 2 { i8(-25) } else { i8(50) }
+	netcmds[0].sidemove = if (i / 90) % 2 == 1 { i8(24) } else { i8(0) }
+	netcmds[0].angleturn = if (i / 50) % 4 == 1 { i16(700) } else { i16(-300) }
+	if (i / 30) % 2 == 0 {
+		netcmds[0].buttons |= u8(bt_attack)
+	}
+	if i % 20 == 0 {
+		netcmds[0].buttons |= u8(bt_use)
+	}
+}
+
+fn demo_world() string {
+	mut s := []string{}
+	p := players[0]
+	s << 'tic ${leveltime} rnd ${prndindex} map ${gameepisode} ${gamemap} hp ${p.health} ${p.armorpoints} ${p.ammo} ${p.killcount}'
+	for m in mobjs {
+		if !m.removed {
+			s << '${m.typ} ${m.x} ${m.y} ${m.z} ${m.angle} ${m.health} ${m.tics} ${m.flags}'
+		}
+	}
+	for sec in sectors {
+		s << '${sec.floorheight} ${sec.ceilingheight} ${sec.lightlevel}'
+	}
+	return s.join('\n')
+}
+
+fn demo_path() string {
+	return os.join_path(os.temp_dir(), 'vdoom_demo_test_${os.getpid()}.lmp')
+}
+
+fn test_recorded_demo_plays_back_the_same_game() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_record_demo(path, 3, 1, 1)
+	n := 35 * 30
+	for i in 0 .. n {
+		demo_input(i)
+		demo_tic()
+	}
+	want := demo_world()
+	assert g_check_demo_status()
+	assert !demorecording
+	data := os.read_bytes(path) or { panic(err) }
+	assert data.len == 13 + 4 * n + 1
+	assert data[..4] == [u8(109), 3, 1, 1]
+	assert data[9] == 1 && data[data.len - 1] == 0x80
+	// Played back with no input of its own.
+	g_defered_play_demo(path)
+	d_handle_game_action()
+	assert demoplayback
+	for _ in 0 .. n {
+		netcmds[0] = TicCmd{}
+		demo_tic()
+	}
+	assert demo_world() == want
+	// The end marker ends it.
+	demo_tic()
+	assert !demoplayback
+}
+
+fn test_iwad_demos_play_to_the_end() {
+	demo_play_all('doom1.wad', {
+		'DEMO1': 5026
+		'DEMO2': 3836
+		'DEMO3': 2134
+	})
+	demo_play_all('freedoom1.wad', {
+		'DEMO1': 1531
+		'DEMO2': 2763
+		'DEMO3': 1241
+		'DEMO4': 6467
+	})
+	demo_play_all('freedoom2.wad', {
+		'DEMO1': 1415
+		'DEMO2': 4785
+		'DEMO3': 2593
+		'DEMO4': 1842
+	})
+	demo_start('doom1.wad')
+}
+
+fn demo_play_all(wad_name string, demos map[string]int) {
+	demo_start(wad_name)
+	for name, tics in demos {
+		advancedemo = false
+		g_defered_play_demo(name)
+		d_handle_game_action()
+		assert demoplayback, name
+		mut n := 0
+		for demoplayback && n < tics + 10 {
+			demo_tic()
+			n++
+		}
+		assert !demoplayback, name
+		assert demo_tics == tics, name
+	}
+}
+
+fn test_unknown_demo_version_is_refused() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	os.write_file_array(path, [u8(110), 2, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0x80]) or {
+		panic(err)
+	}
+	g_defered_play_demo(path)
+	d_handle_game_action()
+	assert !demoplayback
+}
+
+fn test_title_screen_cycles_pages_and_demos() {
+	demo_start('doom1.wad')
+	d_start_title()
+	demo_tic()
+	assert gamestate == .demoscreen && pagename == 'TITLEPIC'
+	for _ in 0 .. 171 {
+		demo_tic()
+	}
+	assert demoplayback && gameepisode == 1 && gamemap == 5
+	for demoplayback {
+		demo_tic()
+	}
+	demo_tic()
+	assert gamestate == .demoscreen && pagename == 'CREDIT'
+	for _ in 0 .. 201 {
+		demo_tic()
+	}
+	assert demoplayback && gamemap == 3
+}
+
+// A key during a demo brings up the menu, and a new game from it ends the
+// demo.
+fn test_key_in_attract_loop_opens_the_menu() {
+	demo_start('doom1.wad')
+	d_start_title()
+	for _ in 0 .. 175 {
+		demo_tic()
+	}
+	assert demoplayback
+	assert g_responder(&Event{ typ: .keydown, data1: int(`a`) })
+	assert menuactive
+	g_defered_init_new(2, 1, 1)
+	d_handle_game_action()
+	assert !demoplayback && gamestate == .level && gamemap == 1
+	m_close_control_panel()
+}
+
+// A demo's game is not the player's: it cannot be saved, and a damaged save
+// loaded over it goes back to the title screen.
+fn test_demo_game_is_not_saved_or_kept() {
+	demo_start('doom1.wad')
+	path := demo_path()
+	defer {
+		os.rm(path) or {}
+	}
+	g_save_game_to(path, 'mine')
+	data := os.read_bytes(path) or { panic(err) }
+	d_start_title()
+	for _ in 0 .. 175 {
+		demo_tic()
+	}
+	assert demoplayback
+	os.rm(path) or {}
+	g_save_game_to(path, 'demo')
+	assert !os.exists(path)
+	p_load_game(data[..data.len / 2]) or {
+		assert !demoplayback
+		demo_tic()
+		assert gamestate == .demoscreen && pagename == 'TITLEPIC'
+		return
+	}
+	assert false, 'a cut save loaded'
+}

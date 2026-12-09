@@ -65,6 +65,10 @@ pub fn i_base_ticcmd() voidptr {
 }
 
 pub fn i_quit() {
+	// A demo being recorded is written out first.
+	if demorecording {
+		g_check_demo_status()
+	}
 	for entry in exit_funcs {
 		entry.func()
 	}

@@ -562,6 +562,8 @@ pub fn render_tick_frame() {
 		wi_drawer()
 	} else if gamestate == .finale {
 		f_drawer()
+	} else if gamestate == .demoscreen {
+		d_page_drawer()
 	} else {
 		v_clear_screen(0)
 	}

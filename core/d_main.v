@@ -70,21 +70,6 @@ pub fn d_process_events() {
 	}
 }
 
-pub fn d_page_ticker() {
-}
-
-pub fn d_page_drawer() {
-}
-
-pub fn d_advance_demo() {
-}
-
-pub fn d_do_advance_demo() {
-}
-
-pub fn d_start_title() {
-}
-
 pub fn d_display() bool {
 	// Ensure we have a palette-driven frame at least once.
 	if !i_palette_ready() && render_wad_path.len > 0 {
