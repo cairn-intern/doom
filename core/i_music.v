@@ -121,6 +121,8 @@ __global mus_channels = []MusChannel{len: 16}
 __global mus_volume = 8 // 0 .. 15, as the menu sets it
 __global mus_voice_age = u64(0)
 __global mus_current = ''
+// The WAD the instruments came from.
+__global mus_instruments_wad = ''
 
 const opl_mult = [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 12, 12, 15, 15]!
 // Milliseconds for a full attack, and for a full 96 dB decay, per OPL rate.

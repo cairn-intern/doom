@@ -25,7 +25,12 @@ enum MenuScreen {
 	options
 	load
 	save
+	episode
+	skill
 }
+
+// The episode picked on the episode menu, for the skill menu that follows.
+__global menu_episode = 1
 
 struct MenuItem {
 	name       string
@@ -194,6 +199,33 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 			title := if screen == .load { 'M_LOADTTL' } else { 'M_SAVETTL' }
 			draw_menu_patch(mut wad, title, 72, 16)
 		}
+		.episode {
+			render_menu_x = 48
+			render_menu_y = 63
+			render_menu_items = []MenuItem{}
+			for e in 1 .. menu_episode_count() + 1 {
+				render_menu_items << MenuItem{
+					name:       'M_EPI${e}'
+					selectable: true
+				}
+			}
+			draw_menu_patch(mut wad, 'M_EPISOD', 54, 38)
+		}
+		.skill {
+			render_menu_x = 48
+			render_menu_y = 63
+			render_menu_items = [
+				MenuItem{name: 'M_JKILL', selectable: true},
+				MenuItem{name: 'M_ROUGH', selectable: true},
+				MenuItem{name: 'M_HURT', selectable: true},
+				MenuItem{name: 'M_ULTRA', selectable: true},
+				MenuItem{name: 'M_NMARE', selectable: true},
+			]
+			// Hurt Me Plenty is where the cursor starts.
+			render_menu_item = 2
+			draw_menu_patch(mut wad, 'M_NEWG', 96, 14)
+			draw_menu_patch(mut wad, 'M_SKILL', 54, 38)
+		}
 	}
 	// Draw menu items.
 	mut y := render_menu_y
@@ -341,15 +373,14 @@ pub fn render_menu_activate() {
 				return
 			}
 			if item.name == 'M_NGAME' {
-				g_defered_init_new(2, 1, 1)
-				m_close_control_panel()
-				v_clear_screen(0)
-				for y := 0; y < screenheight; y++ {
-					for x := 0; x < screenwidth; x++ {
-						i_video_buffer[y * screenwidth + x] = 0
-					}
+				// Doom II and one-episode WADs go straight to the skill menu.
+				mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
+				if gamemode == .commercial || menu_episode_count() <= 1 {
+					menu_episode = 1
+					render_menu_set(mut wad, .skill)
+				} else {
+					render_menu_set(mut wad, .episode)
 				}
-				i_finish_update()
 				return
 			}
 			if item.name == 'M_QUITG' {
@@ -370,6 +401,19 @@ pub fn render_menu_activate() {
 				mouse_sensitivity = (mouse_sensitivity + 1) % 11
 				return
 			}
+		}
+		.episode {
+			menu_episode = render_menu_item + 1
+			mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
+			render_menu_set(mut wad, .skill)
+			return
+		}
+		.skill {
+			g_defered_init_new(render_menu_item, menu_episode, 1)
+			m_close_control_panel()
+			v_clear_screen(0)
+			i_finish_update()
+			return
 		}
 		.load, .save {
 			slot := render_menu_item
@@ -403,6 +447,15 @@ pub fn render_menu_back() {
 		.options, .load, .save {
 			mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
 			render_menu_set(mut wad, .main)
+		}
+		.episode {
+			mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
+			render_menu_set(mut wad, .main)
+		}
+		.skill {
+			mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
+			back := if gamemode == .commercial || menu_episode_count() <= 1 { MenuScreen.main } else { MenuScreen.episode }
+			render_menu_set(mut wad, back)
 		}
 		else {}
 	}
@@ -503,4 +556,16 @@ pub fn render_tick_frame() {
 		v_clear_screen(0)
 	}
 	i_finish_update()
+}
+
+// The episodes the WAD has maps for, as the episode menu lists them.
+fn menu_episode_count() int {
+	wad := get_iwad() or { return 1 }
+	mut n := 0
+	for e in 1 .. 5 {
+		if wad.has_lump('E${e}M1') {
+			n = e
+		}
+	}
+	return if n == 0 { 1 } else { n }
 }

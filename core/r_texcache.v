@@ -18,7 +18,7 @@ __global iwad_obj_loaded = false
 __global iwad_obj = Wad{}
 
 fn get_iwad() ?Wad {
-	if iwad_obj_loaded {
+	if iwad_obj_loaded && iwad_obj.path == iwad_path {
 		return iwad_obj
 	}
 	if iwad_path.len == 0 {

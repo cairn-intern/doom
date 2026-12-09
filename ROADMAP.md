@@ -27,7 +27,7 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 - Screen tints for damage, pickups, berserk and the radiation suit
 - HUD messages (tested)
 - Automap of the walls seen so far, with zoom (tested)
-- Main menu over the game, pausing it: new game, load, save, options, quit
+- Main menu over the game, pausing it: new game with the episode and skill menus, load, save, options, quit (tested)
 - Sound effects with distance fade and stereo panning
 - Music: MUS (Doom) and MIDI (Freedoom) songs for levels, the tally and the finale, played by an FM synth with the WAD's GENMIDI instruments (tested)
 
@@ -37,7 +37,6 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 - Tally screen: kills, items, secrets and time over the episode map, without the animated map or par times
 - Finale: a line of text, then the main menu
 - Face: health, pain, god mode and glancing. No turning toward the attacker and no grin on a weapon pickup
-- Menu: the skill and episode choices are skipped. New game starts E1M1 on Hurt Me Plenty
 - Invisibility: monsters aim badly at a partly invisible player, but the player's own weapon is drawn solid
 - Controller: Linux only
 
@@ -53,6 +52,6 @@ Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests 
 
 1. Play through the shareware episode in a window and fix what turns up.
 2. Full save and load: things, sectors, lines and movers.
-3. Skill and episode menus, the animated tally screen, the real finale.
+3. The animated tally screen and the real finale.
 4. Restructure into idiomatic V: state in structs instead of globals, no raw pointers, so that it builds without `-enable-globals`.
 5. Demos.
