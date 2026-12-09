@@ -162,6 +162,9 @@ fn test_controller_reaches_the_super_shotgun() {
 	old_mode := gamemode
 	gamemode = .commercial
 	mut p := unsafe { &players[0] }
+	old_owned := p.weaponowned.clone()
+	old_ready := p.readyweapon
+	old_pending := p.pendingweapon
 	p.weaponowned[int(WeaponType.shotgun)] = 1
 	p.weaponowned[int(WeaponType.supershotgun)] = 1
 	p.readyweapon = .shotgun
@@ -181,6 +184,9 @@ fn test_controller_reaches_the_super_shotgun() {
 	assert p.pendingweapon == .shotgun
 	weapon_request = -1
 	gamemode = old_mode
+	p.weaponowned = old_owned
+	p.readyweapon = old_ready
+	p.pendingweapon = old_pending
 }
 
 // A WAD with a gap in its episodes lists only those before the gap.
