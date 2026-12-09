@@ -196,3 +196,31 @@ fn test_episode_menu_stops_at_a_gap() {
 	}) == 1
 }
 
+// The press that picks the skill does not also press use in the new game.
+fn test_menu_select_is_not_a_use() {
+	menu_game_start('doom1.wad')
+	joy_clear()
+	joy_held.clear()
+	menu_key(key_escape)
+	menu_key(key_enter) // New Game, then the skill menu
+	assert render_menu_screen == .skill
+	joy_buttons[joy_button_use] = true
+	mut in_menu := TicCmd{}
+	g_add_joystick(mut in_menu)
+	assert in_menu.buttons & 2 == 0
+	joy_post_events()
+	d_process_events()
+	assert !menuactive
+	// Still held as the new game runs: no use until it is let go.
+	mut held := TicCmd{}
+	g_add_joystick(mut held)
+	assert held.buttons & 2 == 0
+	joy_buttons[joy_button_use] = false
+	mut up := TicCmd{}
+	g_add_joystick(mut up)
+	joy_buttons[joy_button_use] = true
+	mut again := TicCmd{}
+	g_add_joystick(mut again)
+	assert again.buttons & 2 != 0
+	joy_clear()
+}

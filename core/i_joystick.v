@@ -48,6 +48,8 @@ __global joy_menu_hold = 0
 // The tic the controller was last read for. Commands are built once per
 // player each tic, and presses must count once.
 __global joy_last_tic = -1
+// Set when the use button chose a menu item, until it is let go.
+__global joy_use_blocked = false
 
 // How many polls pass between looks for a new or vanished controller.
 const joy_recheck_polls = 70
@@ -173,7 +175,12 @@ fn g_add_joystick(mut cmd TicCmd) {
 	if joy_axes[joy_axis_fire] > 0 || joy_buttons[joy_button_fire] {
 		cmd.buttons |= 1 // BT_ATTACK
 	}
-	if joy_buttons[joy_button_use] {
+	// A press that chose a menu item is not also a use, even when the game it
+	// started is running before the button comes up.
+	if !joy_buttons[joy_button_use] {
+		joy_use_blocked = false
+	}
+	if joy_buttons[joy_button_use] && !menuactive && !joy_use_blocked {
 		cmd.buttons |= 2 // BT_USE
 	}
 	// One press steps to the next weapon the player owns.
@@ -217,6 +224,7 @@ pub fn joy_post_events() {
 		}
 		if joy_pressed('select', joy_buttons[joy_button_use]) {
 			joy_post_key(key_enter)
+			joy_use_blocked = true
 		}
 		if joy_pressed('back', joy_buttons[joy_button_back]) {
 			joy_post_key(key_backspace)
