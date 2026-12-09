@@ -157,3 +157,40 @@ fn test_save_names_the_map_and_time() {
 	saveg_play(0, 35 * 65)
 	assert g_save_description() == 'E1M1 1:05'
 }
+
+// A save whose first thing has a sprite number past the sprite table is
+// refused, not loaded to be drawn.
+fn test_bad_sprite_number_is_refused() {
+	saveg_start('doom1.wad')
+	saveg_play(0, 35)
+	mut data := p_save_game('sprite')
+	// The first thing's sprite follows its x, y, z and angle.
+	at := saveg_first_mobj_offset(data) + 4 * 4
+	data[at] = 0xff
+	data[at + 1] = 0xff
+	p_load_game(data) or {
+		assert err.msg().contains('damaged')
+		return
+	}
+	assert false, 'a bad sprite number loaded'
+}
+
+// Where the first thing starts in a save, found by reading up to it.
+fn saveg_first_mobj_offset(data []u8) int {
+	mut r := SaveReader{
+		buf: data
+		pos: save_magic.len
+	}
+	_ = r.text()
+	for _ in 0 .. 9 {
+		_ = r.int()
+	}
+	ns := r.int()
+	r.pos += ns * (8 * 4 + 1)
+	nl := r.int()
+	r.pos += nl * 3 * 4
+	nsd := r.int()
+	r.pos += nsd * 5 * 4
+	_ = r.int() // things
+	return r.pos
+}

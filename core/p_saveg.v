@@ -557,7 +557,7 @@ fn p_unarchive_mobjs(mut r SaveReader) ![]&Mobj {
 		m.y = r.int()
 		m.z = r.int()
 		m.angle = u32(r.int())
-		m.sprite = unsafe { SpriteNum(r.int()) }
+		m.sprite = unsafe { SpriteNum(r.index(sprnames.len)) }
 		m.frame = r.int()
 		m.floorz = r.int()
 		m.ceilingz = r.int()
