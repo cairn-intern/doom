@@ -36,7 +36,7 @@ Add `-prod` for an optimized build.
 
 Controls: arrows or WASD to move and turn, Shift to run, Alt with left or right to strafe, Ctrl to fire, Space to open doors and press switches, 1 to 8 to pick a weapon, Tab for the automap (`=` and `-` zoom it). Click the window to capture the mouse: it turns, and the left button fires. Escape releases the mouse and opens the menu, which pauses the game.
 
-Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafes, right stick turns, the d-pad moves and turns, the right trigger or bumper fires, the bottom face button is use, the top face button steps to the next weapon. It can be plugged in while the game runs.
+Controller (Linux only, read from `/dev/input/js*`): left stick moves and strafes, right stick turns, the d-pad moves and turns, the right trigger or bumper fires, the bottom face button is use, the top face button steps to the next weapon and the left bumper to the previous one. Start opens and closes the menu, where the d-pad or left stick moves, the bottom face button selects and the right one backs out. Back or Select toggles the automap. It can be plugged in while the game runs.
 
 Saves go to `~/.vdoom/`. A save records the level, skill and everything you carry. Loading it starts that level from the beginning with that kit, not from where you stood.
 

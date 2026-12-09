@@ -427,6 +427,7 @@ pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 	}
 
 	i_joystick_poll()
+	joy_post_events()
 	g_add_joystick(mut cmd)
 }
 

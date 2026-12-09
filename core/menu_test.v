@@ -68,3 +68,65 @@ fn test_episode_menu_picks_the_episode() {
 	assert gameepisode == 3 && gamemap == 1
 	assert players[0].mo != unsafe { nil }
 }
+
+fn joy_set_button(n int, down bool) {
+	joy_buttons[n] = down
+	joy_post_events()
+	d_process_events()
+}
+
+// The controller runs the menus and the automap and steps back a weapon.
+fn test_controller_menus_and_buttons() {
+	menu_game_start('doom1.wad')
+	joy_clear()
+	joy_held.clear()
+	// Start opens the menu; the d-pad moves, holding it repeats.
+	joy_set_button(joy_button_start, true)
+	joy_set_button(joy_button_start, false)
+	assert menuactive && render_menu_screen == .main
+	assert render_menu_item == 0
+	joy_axes[joy_axis_pad_y] = 32767
+	joy_post_events()
+	d_process_events()
+	assert render_menu_item == 1
+	for _ in 0 .. joy_repeat_delay - 1 {
+		joy_post_events()
+		d_process_events()
+	}
+	assert render_menu_item == 1
+	joy_post_events()
+	d_process_events()
+	assert render_menu_item == 2
+	joy_axes[joy_axis_pad_y] = 0
+	joy_post_events()
+	// The bottom button selects (Load Game), the right one backs out.
+	joy_set_button(joy_button_use, true)
+	joy_set_button(joy_button_use, false)
+	assert render_menu_screen == .load
+	joy_set_button(joy_button_back, true)
+	joy_set_button(joy_button_back, false)
+	assert render_menu_screen == .main
+	// Start closes it again.
+	joy_set_button(joy_button_start, true)
+	joy_set_button(joy_button_start, false)
+	assert !menuactive
+	// Back or Select toggles the automap.
+	joy_set_button(joy_button_map, true)
+	assert automapactive
+	joy_set_button(joy_button_map, false)
+	joy_set_button(joy_button_map, true)
+	joy_set_button(joy_button_map, false)
+	assert !automapactive
+	// The left bumper asks for the previous weapon owned.
+	players[0].weaponowned[int(WeaponType.shotgun)] = 1
+	players[0].readyweapon = .pistol
+	joy_set_button(joy_button_prev_weapon, true)
+	assert weapon_request == int(WeaponType.fist)
+	weapon_request = -1
+	joy_set_button(joy_button_prev_weapon, false)
+	players[0].readyweapon = .fist
+	joy_set_button(joy_button_prev_weapon, true)
+	assert weapon_request == int(WeaponType.shotgun)
+	weapon_request = -1
+	joy_clear()
+}

@@ -23,9 +23,13 @@ const joy_axis_turn = 3
 const joy_axis_fire = 5
 const joy_axis_pad_x = 6
 const joy_axis_pad_y = 7
-const joy_button_use = 0
-const joy_button_fire = 5
-const joy_button_weapon = 3
+const joy_button_use = 0 // bottom face button: also selects in menus
+const joy_button_back = 1 // right face button: backs out of menus
+const joy_button_weapon = 3 // top face button: next weapon
+const joy_button_prev_weapon = 4 // left bumper
+const joy_button_fire = 5 // right bumper
+const joy_button_map = 6 // Back or Select: the automap
+const joy_button_start = 7 // Start or Options: the menu
 
 // Fastest movement and turn a fully pushed stick asks for, per tic.
 const joy_move_max = 50
@@ -37,6 +41,10 @@ __global joy_file = os.File{}
 __global joy_path = ''
 __global joy_polls = 0
 __global joy_weapon_down = false
+// Controls held at the last poll, for presses; and how long a menu direction
+// has been held, for repeats.
+__global joy_held = map[string]bool{}
+__global joy_menu_hold = 0
 
 // How many polls pass between looks for a new or vanished controller.
 const joy_recheck_polls = 70
@@ -178,4 +186,75 @@ fn g_add_joystick(mut cmd TicCmd) {
 		}
 	}
 	joy_weapon_down = joy_buttons[joy_button_weapon]
+}
+
+// True on the poll a control goes down.
+fn joy_pressed(name string, down bool) bool {
+	was := joy_held[name]
+	joy_held[name] = down
+	return down && !was
+}
+
+// Menu directions repeat while held: first at once, then every few polls.
+const joy_repeat_delay = 12
+const joy_repeat_every = 4
+
+// Turns controller presses into the key events the menu and the automap
+// read: Start opens and closes the menu, Back or Select toggles the automap,
+// and in the menu the d-pad or left stick moves, the bottom face button
+// selects and the right face button backs out. The left bumper steps back a
+// weapon.
+pub fn joy_post_events() {
+	if joy_pressed('start', joy_buttons[joy_button_start]) {
+		joy_post_key(key_escape)
+	}
+	if menuactive {
+		up := joy_axes[joy_axis_pad_y] < 0 || joy_axes[joy_axis_move_y] < -joy_axis_max / 2
+		down := joy_axes[joy_axis_pad_y] > 0 || joy_axes[joy_axis_move_y] > joy_axis_max / 2
+		if up || down {
+			if joy_menu_hold == 0
+				|| (joy_menu_hold >= joy_repeat_delay && (joy_menu_hold - joy_repeat_delay) % joy_repeat_every == 0) {
+				joy_post_key(if up { key_uparrow } else { key_downarrow })
+			}
+			joy_menu_hold++
+		} else {
+			joy_menu_hold = 0
+		}
+		if joy_pressed('select', joy_buttons[joy_button_use]) {
+			joy_post_key(key_enter)
+		}
+		if joy_pressed('back', joy_buttons[joy_button_back]) {
+			joy_post_key(key_backspace)
+		}
+		return
+	}
+	joy_menu_hold = 0
+	// A button held into or out of the menu must not count as a new press.
+	joy_held['select'] = joy_buttons[joy_button_use]
+	joy_held['back'] = joy_buttons[joy_button_back]
+	if gamestate == .level && joy_pressed('map', joy_buttons[joy_button_map]) {
+		joy_post_key(key_tab)
+	}
+	if joy_pressed('prev', joy_buttons[joy_button_prev_weapon]) && consoleplayer >= 0
+		&& consoleplayer < players.len {
+		p := players[consoleplayer]
+		for step in 1 .. 8 {
+			slot := (int(p.readyweapon) + 8 - step) % 8
+			if p.weaponowned[slot] != 0 {
+				weapon_request = slot
+				break
+			}
+		}
+	}
+}
+
+fn joy_post_key(key int) {
+	d_post_event(&Event{
+		typ:   .keydown
+		data1: key
+	})
+	d_post_event(&Event{
+		typ:   .keyup
+		data1: key
+	})
 }
