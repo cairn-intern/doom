@@ -270,3 +270,19 @@ fn test_menu_pause_is_not_recorded() {
 	}
 	assert demo_world() == want
 }
+
+// A key the menu does not use, pressed over a demo, leaves the menu where it
+// is instead of opening it again at the top.
+fn test_unused_key_keeps_the_menu_page() {
+	demo_start('doom1.wad')
+	d_start_title()
+	for _ in 0 .. 175 {
+		demo_tic()
+	}
+	m_start_control_panel()
+	mut wad := get_iwad() or { panic('no IWAD') }
+	render_menu_set(mut wad, .options)
+	assert !g_responder(&Event{ typ: .keydown, data1: int(`x`) })
+	assert render_menu_screen == .options
+	m_close_control_panel()
+}

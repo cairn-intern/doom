@@ -393,6 +393,10 @@ pub fn g_ticker() {
 pub fn g_responder(ev &Event) bool {
 	// Any key during the attract loop brings up the menu.
 	if gameaction == .nothing && !singledemo && (demoplayback || gamestate == .demoscreen) {
+		// With the menu already open, what it leaves is not for the game.
+		if menuactive {
+			return false
+		}
 		if ev.typ == .keydown || ev.typ == .mouse || ev.typ == .joystick {
 			if ev.typ != .keydown && ev.data1 == 0 {
 				return false
