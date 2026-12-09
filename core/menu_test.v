@@ -183,3 +183,16 @@ fn test_controller_reaches_the_super_shotgun() {
 	gamemode = old_mode
 }
 
+// A WAD with a gap in its episodes lists only those before the gap.
+fn test_episode_menu_stops_at_a_gap() {
+	assert menu_episodes(fn (name string) bool {
+		return name in ['E1M1', 'E3M1']
+	}) == 1
+	assert menu_episodes(fn (name string) bool {
+		return name in ['E1M1', 'E2M1', 'E3M1', 'E4M1']
+	}) == 4
+	assert menu_episodes(fn (name string) bool {
+		return false
+	}) == 1
+}
+

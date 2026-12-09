@@ -558,14 +558,19 @@ pub fn render_tick_frame() {
 	i_finish_update()
 }
 
-// The episodes the WAD has maps for, as the episode menu lists them.
+// The episodes the episode menu lists: 1, 2 and so on while the WAD has
+// the episode's first map, so a gap never offers an episode it lacks.
 fn menu_episode_count() int {
 	wad := get_iwad() or { return 1 }
+	return menu_episodes(fn [wad] (name string) bool {
+		return wad.has_lump(name)
+	})
+}
+
+fn menu_episodes(has_lump fn (string) bool) int {
 	mut n := 0
-	for e in 1 .. 5 {
-		if wad.has_lump('E${e}M1') {
-			n = e
-		}
+	for n < 4 && has_lump('E${n + 1}M1') {
+		n++
 	}
 	return if n == 0 { 1 } else { n }
 }
