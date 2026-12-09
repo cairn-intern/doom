@@ -415,7 +415,8 @@ pub fn p_save_description(path string) string {
 	}
 	mut buf := []u8{len: save_header_max}
 	n := f.read(mut buf) or { return '' }
-	data := buf[..n]
+	buf.trim(n)
+	data := buf
 	if data.len < save_magic.len || data[..save_magic.len].bytestr() != save_magic {
 		return ''
 	}
