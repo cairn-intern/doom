@@ -13,6 +13,10 @@ import os
 const save_magic = 'VDOOMSV1'
 pub const savestringsize = 24
 
+// Bytes read to find a save's description: the magic, its length and room
+// to spare.
+const save_header_max = 256
+
 // Set while a save is being loaded, so level setup leaves things and
 // specials to the save.
 __global savegame_loading = false
@@ -396,7 +400,14 @@ fn p_archive_specials(mut w SaveWriter) {
 
 // Reads a save's description without loading it, or '' if it is not one.
 pub fn p_save_description(path string) string {
-	data := os.read_bytes(path) or { return '' }
+	// The description is at the start; the rest can be large.
+	mut f := os.open(path) or { return '' }
+	defer {
+		f.close()
+	}
+	mut buf := []u8{len: save_header_max}
+	n := f.read(mut buf) or { return '' }
+	data := buf[..n]
 	if data.len < save_magic.len || data[..save_magic.len].bytestr() != save_magic {
 		return ''
 	}
