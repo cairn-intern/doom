@@ -18,7 +18,7 @@ wads/        doom1.wad (shareware) and Freedoom
 
 ## Building
 
-You need a current V compiler (tested with V 0.5.2). The only C libraries are the ones V's own `gg` and `sokol.audio` modules use for the window and for sound. On Linux that means the ALSA development headers (`libasound2-dev` on Debian and Ubuntu) next to the usual X11 or Wayland ones.
+You need a current V compiler (tested with V 0.5.3). The only C libraries are the ones V's own `gg` and `sokol.audio` modules use for the window and for sound. On Linux that means the ALSA development headers (`libasound2-dev` on Debian and Ubuntu) next to the usual X11 or Wayland ones.
 
 ```
 v -enable-globals -o vdoom .

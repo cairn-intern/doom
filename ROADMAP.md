@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-02, checked by building with V 0.5.2 and running the tests and headless frames on `doom1.wad`. This file lists only what the code does. "Tested" below means an automated test in `core/` covers it. Nothing here has had a long play session in a window yet, so expect bugs the tests do not reach.
+Status as of 2026-12-09, checked by building with V 0.5.3 and running the tests on `doom1.wad`, `freedoom1.wad` and `freedoom2.wad`. This file lists only what the code does. "Tested" below means an automated test in `core/` covers it. Nothing here has had a long play session in a window yet, so expect bugs the tests do not reach.
 
 ## Works
 
