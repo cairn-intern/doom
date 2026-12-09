@@ -238,12 +238,11 @@ pub fn s_change_music_lump(name string, looping bool) bool {
 		return true
 	}
 	wad := get_iwad() or { return false }
-	if mus_instruments.len == 0 || mus_instruments_wad != wad.path {
+	if mus_instruments.len == 0 {
 		genmidi := wad.read_lump('GENMIDI') or { return false }
 		if !mus_load_instruments(genmidi) {
 			return false
 		}
-		mus_instruments_wad = wad.path
 	}
 	data := wad.read_lump(name) or { return false }
 	song := mus_parse(data) or { return false }

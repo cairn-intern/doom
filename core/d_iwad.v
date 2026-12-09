@@ -109,6 +109,9 @@ pub fn d_iwad_init(path string) {
 	set_game_identity(info.mission, info.mode, info.description)
 	selected_iwad = info
 	iwad_detected = true
+	if iwad_path != path {
+		w_reset_wad_caches()
+	}
 	iwad_path = path
 	iwad_checksum = wad_checksum(path) or { u64(0) }
 	if iwad_checksum != 0 {

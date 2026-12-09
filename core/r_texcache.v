@@ -367,3 +367,24 @@ pub fn get_wall_column(tex_num int, col int) []u8 {
 	}
 	return []u8{}
 }
+
+// Forgets everything read from the previous IWAD: textures, flats,
+// patches, sprites, status bar graphics, sounds and music instruments.
+pub fn w_reset_wad_caches() {
+	iwad_obj_loaded = false
+	tex_wad_loaded = false
+	tex_wad_path = ''
+	flat_cache = map[string][]u8{}
+	wall_tex_cache = map[int]WallTexture{}
+	flat_num_cache = map[string]int{}
+	texture_num_cache = map[string]int{}
+	pnames_list = []string{}
+	tex_defs = []TexDef{}
+	patch_nums = map[string]int{}
+	patch_cache = map[string]PatchImage{}
+	sprite_frames = [][]SpriteFrameDef{}
+	st_patches = map[string]PatchImage{}
+	st_playpal = []u8{}
+	snd_samples = map[int]SndSample{}
+	mus_instruments = []GmInstrument{}
+}
