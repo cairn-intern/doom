@@ -177,16 +177,8 @@ fn g_add_joystick(mut cmd TicCmd) {
 		cmd.buttons |= 2 // BT_USE
 	}
 	// One press steps to the next weapon the player owns.
-	if joy_buttons[joy_button_weapon] && !joy_weapon_down && consoleplayer >= 0
-		&& consoleplayer < players.len {
-		p := players[consoleplayer]
-		for step in 1 .. 8 {
-			slot := (int(p.readyweapon) + step) % 8
-			if p.weaponowned[slot] != 0 {
-				weapon_request = slot
-				break
-			}
-		}
+	if joy_buttons[joy_button_weapon] && !joy_weapon_down {
+		joy_cycle_weapon(1)
 	}
 	joy_weapon_down = joy_buttons[joy_button_weapon]
 }
@@ -238,16 +230,8 @@ pub fn joy_post_events() {
 	if gamestate == .level && joy_pressed('map', joy_buttons[joy_button_map]) {
 		joy_post_key(key_tab)
 	}
-	if joy_pressed('prev', joy_buttons[joy_button_prev_weapon]) && consoleplayer >= 0
-		&& consoleplayer < players.len {
-		p := players[consoleplayer]
-		for step in 1 .. 8 {
-			slot := (int(p.readyweapon) + 8 - step) % 8
-			if p.weaponowned[slot] != 0 {
-				weapon_request = slot
-				break
-			}
-		}
+	if joy_pressed('prev', joy_buttons[joy_button_prev_weapon]) {
+		joy_cycle_weapon(-1)
 	}
 }
 
@@ -271,4 +255,27 @@ pub fn joy_tic(tic int) {
 	joy_last_tic = tic
 	i_joystick_poll()
 	joy_post_events()
+}
+
+// The order the bumpers step through, each weapon beside its slot partner.
+const joy_weapon_order = [WeaponType.fist, .chainsaw, .pistol, .shotgun, .supershotgun, .chaingun,
+	.missile, .plasma, .bfg]
+
+// Asks for the next (dir 1) or previous (dir -1) weapon the player owns. A
+// request is a 3 bit slot, so the super shotgun is asked for as the shotgun,
+// which the player code turns into the super shotgun, as key 3 does.
+fn joy_cycle_weapon(dir int) {
+	if consoleplayer < 0 || consoleplayer >= players.len {
+		return
+	}
+	p := players[consoleplayer]
+	cur := joy_weapon_order.index(p.readyweapon)
+	n := joy_weapon_order.len
+	for step in 1 .. n {
+		w := joy_weapon_order[(cur + dir * step + n * 2) % n]
+		if p.weaponowned[int(w)] != 0 {
+			weapon_request = if w == .supershotgun { int(WeaponType.shotgun) } else { int(w) }
+			return
+		}
+	}
 }

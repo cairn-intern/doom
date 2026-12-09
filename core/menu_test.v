@@ -156,3 +156,30 @@ fn test_controller_counts_once_per_tic() {
 	menu_key(key_escape)
 }
 
+// The bumpers reach the super shotgun, asked for through the shotgun slot.
+fn test_controller_reaches_the_super_shotgun() {
+	menu_game_start('doom1.wad')
+	old_mode := gamemode
+	gamemode = .commercial
+	mut p := unsafe { &players[0] }
+	p.weaponowned[int(WeaponType.shotgun)] = 1
+	p.weaponowned[int(WeaponType.supershotgun)] = 1
+	p.readyweapon = .shotgun
+	weapon_request = -1
+	joy_cycle_weapon(1)
+	assert weapon_request == int(WeaponType.shotgun)
+	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p_change_weapon(mut p)
+	assert p.pendingweapon == .supershotgun
+	// And back down to the shotgun.
+	p.readyweapon = .supershotgun
+	p.pendingweapon = .nochange
+	joy_cycle_weapon(-1)
+	assert weapon_request == int(WeaponType.shotgun)
+	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p_change_weapon(mut p)
+	assert p.pendingweapon == .shotgun
+	weapon_request = -1
+	gamemode = old_mode
+}
+
