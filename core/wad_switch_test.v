@@ -25,6 +25,8 @@ fn test_switching_wads_reloads_textures() {
 	assert pnames_list.len == freedoom
 	wad := get_iwad() or { panic('no iwad') }
 	assert wad.path == wad_switch_path('freedoom1.wad')
+	// Leave the shareware IWAD loaded for the tests that follow.
+	d_iwad_init(wad_switch_path('doom1.wad'))
 }
 
 // A WAD the engine does not recognize also drops the previous IWAD's data.
