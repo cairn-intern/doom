@@ -286,3 +286,21 @@ fn test_unused_key_keeps_the_menu_page() {
 	assert render_menu_screen == .options
 	m_close_control_panel()
 }
+
+// The title loop plays the IWAD's own demos, whatever files lie about.
+fn test_title_loop_ignores_demo_files_in_the_folder() {
+	demo_start('doom1.wad')
+	stray := os.join_path(os.getwd(), 'DEMO1.lmp')
+	assert !os.exists(stray)
+	os.write_file_array(stray, [u8(109), 2, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0x80]) or {
+		panic(err)
+	}
+	defer {
+		os.rm(stray) or {}
+	}
+	d_start_title()
+	for _ in 0 .. 175 {
+		demo_tic()
+	}
+	assert demoplayback && gamemap == 5 && demobuffer.len == 20118
+}

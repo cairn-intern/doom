@@ -17,6 +17,8 @@ __global demobuffer = []u8{}
 __global demo_pos = 0
 __global demo_record_path = ''
 __global defdemoname = ''
+// Whether the demo to play is a lump only, as the title loop's are.
+__global defdemo_lump_only = false
 __global demo_start_ms = i64(0)
 __global demo_tics = 0
 
@@ -59,6 +61,7 @@ pub fn g_begin_recording() {
 // DEMO1, or a file.
 pub fn g_defered_play_demo(name string) {
 	defdemoname = name
+	defdemo_lump_only = false
 	set_game_action(.playdemo)
 }
 
@@ -76,11 +79,15 @@ pub fn g_time_demo(name string) {
 	g_defered_play_demo(name)
 }
 
-// The bytes of a demo: a file if one is there, else the lump.
-fn demo_data(name string) ![]u8 {
-	for path in [name, name + '.lmp'] {
-		if os.is_file(path) {
-			return os.read_bytes(path)!
+// The bytes of a demo: a file if one is there, else the lump. The title
+// loop asks for the lump alone, so a stray DEMO1.lmp in the folder does not
+// stand in for the IWAD's.
+fn demo_data(name string, lump_only bool) ![]u8 {
+	if !lump_only {
+		for path in [name, name + '.lmp'] {
+			if os.is_file(path) {
+				return os.read_bytes(path)!
+			}
 		}
 	}
 	wad := get_iwad() or { return error('no IWAD') }
@@ -89,7 +96,7 @@ fn demo_data(name string) ![]u8 {
 
 pub fn g_do_play_demo() {
 	set_game_action(.nothing)
-	data := demo_data(defdemoname) or {
+	data := demo_data(defdemoname, defdemo_lump_only) or {
 		println('cannot play demo ${defdemoname}: ${err}')
 		demo_failed()
 		return
@@ -247,14 +254,14 @@ pub fn d_do_advance_demo() {
 				0)
 		}
 		1 {
-			g_defered_play_demo('DEMO1')
+			d_play_title_demo('DEMO1')
 		}
 		2 {
 			pagetic = 200
 			d_show_page('CREDIT')
 		}
 		3 {
-			g_defered_play_demo('DEMO2')
+			d_play_title_demo('DEMO2')
 		}
 		4 {
 			if commercial {
@@ -267,10 +274,10 @@ pub fn d_do_advance_demo() {
 			}
 		}
 		5 {
-			g_defered_play_demo('DEMO3')
+			d_play_title_demo('DEMO3')
 		}
 		6 {
-			g_defered_play_demo('DEMO4')
+			d_play_title_demo('DEMO4')
 		}
 		else {}
 	}
@@ -306,4 +313,10 @@ pub fn d_demo_loop() {
 		try_run_tics()
 		render_tick_frame()
 	}
+}
+
+// Plays one of the IWAD's demos in the title loop.
+fn d_play_title_demo(lump string) {
+	g_defered_play_demo(lump)
+	defdemo_lump_only = true
 }
