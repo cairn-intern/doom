@@ -3,4 +3,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$ROOT/run_vdoom.sh" "$ROOT/wads/doom2.wad" "$@"
+cd "$ROOT"
+
+echo "Compiling vdoom..."
+v -enable-globals -o vdoom .
+
+exec "$ROOT/vdoom" "$ROOT/wads/doom2.wad" --window --loop "$@"

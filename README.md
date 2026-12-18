@@ -63,7 +63,7 @@ Without a WAD argument it picks one from `wads/`. Doom II is not bundled; put `d
 v -enable-globals -prod run . --window --loop
 ```
 
-`run_vdoom.sh` does the same with an unoptimized build. `run_doom2.sh` plays Doom II and `run_freedoom.sh` plays Freedoom Phase 2 (`./run_freedoom.sh 1` for Phase 1); options after that go to vdoom, as in `./run_doom2.sh --warp 6`.
+`run_doom1.sh`, `run_doom2.sh`, `run_freedoom1.sh` and `run_freedoom2.sh` do the same with an unoptimized build for that IWAD; options after the script name go to vdoom, as in `./run_doom2.sh --warp 6`.
 
 ## Tests
 
