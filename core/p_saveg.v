@@ -111,9 +111,11 @@ fn save_state_index(st &State) int {
 	return int((u64(voidptr(st)) - u64(voidptr(&states[0]))) / u64(sizeof(State)))
 }
 
+const null_state = unsafe { &State(nil) }
+
 fn load_state(i int) &State {
 	if i < 0 || i >= states.len {
-		return unsafe { nil }
+		return null_state
 	}
 	return unsafe { &states[i] }
 }

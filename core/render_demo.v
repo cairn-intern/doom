@@ -14,6 +14,12 @@ __global render_menu_items = []MenuItem{}
 __global render_menu_x = 97
 __global render_menu_y = 64
 __global render_menu_screen = MenuScreen.main
+// A menu opened over a live level keeps the frozen game view behind it.
+__global menu_over_game = false
+__global rt_menu_over_game = false
+__global menu_backdrop2d = []u8{}
+__global rt_menu_backdrop = []u8{}
+__global render_menu_mask = []u8{}
 __global menu_cursor_color = -1
 __global menu_skull_logged = false
 
@@ -137,16 +143,31 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 	st_palette = 0
 	render_menu_screen = screen
 	render_menu_item = 0
-	// Base layer: TITLEPIC if available, else clear.
-    if wad.has_lump('TITLEPIC') {
-        if title_screen := try_decode_patch_fullscreen(mut wad, 'TITLEPIC', true) {
-            v_draw_raw_screen(title_screen)
-        } else {
-            v_clear_screen(0)
-        }
-    } else {
-        v_clear_screen(0)
-    }
+	if rt_menu_over_game {
+		v_clear_screen(0)
+		if rt_ui_mask.len != screenwidth * screenheight {
+			rt_ui_mask = []u8{len: screenwidth * screenheight}
+		}
+		for i in 0 .. rt_ui_mask.len {
+			rt_ui_mask[i] = 0
+		}
+		rt_ui_mask_on = true
+	} else if menu_over_game && menu_backdrop2d.len == screenwidth * screenheight {
+		rt_ui_mask_on = false
+		v_draw_raw_screen(menu_backdrop2d)
+	} else {
+		rt_ui_mask_on = false
+		// Base layer: TITLEPIC if available, else clear.
+		if wad.has_lump('TITLEPIC') {
+			if title_screen := try_decode_patch_fullscreen(mut wad, 'TITLEPIC', true) {
+				v_draw_raw_screen(title_screen)
+			} else {
+				v_clear_screen(0)
+			}
+		} else {
+			v_clear_screen(0)
+		}
+	}
 	// Build menu definition.
 		match screen {
 		.main {
@@ -247,9 +268,18 @@ fn render_menu_set(mut wad Wad, screen MenuScreen) {
 	}
 	// Snapshot the base menu without the skull for animation frames.
 	store_menu_base()
+	if rt_menu_over_game {
+		if render_menu_mask.len != screenwidth * screenheight {
+			render_menu_mask = []u8{len: screenwidth * screenheight}
+		}
+		for i in 0 .. render_menu_mask.len {
+			render_menu_mask[i] = rt_ui_mask[i]
+		}
+	}
 	ensure_menu_item_valid()
 	// Draw initial skull cursor.
 	draw_menu_skull(mut wad, render_menu_x, render_menu_y, render_menu_item, 0)
+	rt_ui_mask_on = false
 	i_finish_update()
 }
 
@@ -477,8 +507,26 @@ fn render_menu_redraw() {
 	}
 	v_draw_raw_screen(render_menu_base)
 	mut wad := load_wad_with_options(render_wad_path, true, true) or { return }
+	if rt_menu_over_game {
+		if render_menu_mask.len == screenwidth * screenheight {
+			for i in 0 .. rt_ui_mask.len {
+				rt_ui_mask[i] = render_menu_mask[i]
+			}
+		}
+		rt_ui_mask_on = true
+	}
 	which_skull := (render_tick / 8) & 1
 	draw_menu_skull(mut wad, render_menu_x, render_menu_y, render_menu_item, which_skull)
+	rt_ui_mask_on = false
+	if rt_menu_over_game && rt_menu_backdrop.len == rt_width * rt_height * 4 {
+		rt_ensure_display()
+		unsafe {
+			C.memcpy(&rt_display[0], &rt_menu_backdrop[0], uint(rt_display.len))
+		}
+		rt_composite_ui()
+		rt_display_ready = true
+		return
+	}
 	i_finish_update()
 }
 
@@ -527,14 +575,26 @@ pub fn render_tick_frame() {
 	if i_video_buffer.len != screenwidth * screenheight {
 		return
 	}
+	// Ray-traced mode: the game view is traced on the GPU and the HUD is
+	// composited at 720p; other screens fall through to the software path.
+	if rt_enabled && !render_show_menu && !automapactive && gamestate == .level
+		&& !render_was_patch && consoleplayer >= 0 && consoleplayer < players.len
+		&& players[consoleplayer].mo != unsafe { nil } {
+		if rt_render_level_frame() {
+			render_tick++
+			return
+		}
+	}
 	// Do not draw the animated bar over patch renders like TITLEPIC.
 	if render_was_patch {
 		i_finish_update()
+		rt_finish_2d_frame()
 		return
 	}
 	if render_show_menu {
 		if render_menu_base.len != screenwidth * screenheight {
 			i_finish_update()
+			rt_finish_2d_frame()
 			return
 		}
 		v_draw_raw_screen(render_menu_base)
@@ -542,9 +602,31 @@ pub fn render_tick_frame() {
 			i_finish_update()
 			return
 		}
+		if rt_menu_over_game {
+			if render_menu_mask.len == screenwidth * screenheight {
+				for i in 0 .. rt_ui_mask.len {
+					rt_ui_mask[i] = render_menu_mask[i]
+				}
+			}
+			rt_ui_mask_on = true
+		}
 		which_skull := (render_tick / 8) & 1
 		draw_menu_skull(mut wad, render_menu_x, render_menu_y, render_menu_item, which_skull)
+		rt_ui_mask_on = false
+		if rt_menu_over_game {
+			if rt_menu_backdrop.len == rt_width * rt_height * 4 {
+				rt_ensure_display()
+				unsafe {
+					C.memcpy(&rt_display[0], &rt_menu_backdrop[0], uint(rt_display.len))
+				}
+				rt_composite_ui()
+				rt_display_ready = true
+				render_tick++
+				return
+			}
+		}
 		i_finish_update()
+		rt_finish_2d_frame()
 		render_tick++
 		return
 	}
@@ -568,6 +650,7 @@ pub fn render_tick_frame() {
 		v_clear_screen(0)
 	}
 	i_finish_update()
+	rt_finish_2d_frame()
 }
 
 // The episodes the episode menu lists: 1, 2 and so on while the WAD has

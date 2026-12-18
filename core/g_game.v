@@ -12,6 +12,30 @@ __global timingdemo = false
 __global weapon_request = -1
 __global finished_map = 0
 __global next_map = 0
+__global secretexit = false
+
+// Doom's par times in seconds for a map; 0 where the game has none.
+const doom2_pars = [30, 90, 120, 120, 90, 150, 120, 120, 270, 90,
+	210, 150, 150, 150, 210, 150, 420, 150, 210, 150,
+	240, 150, 180, 150, 150, 300, 330, 420, 300, 180,
+	120, 30]
+
+const doom1_pars = [[0, 30, 75, 120, 90, 165, 180, 180, 30, 165],
+	[0, 90, 90, 90, 120, 90, 360, 240, 30, 170],
+	[0, 90, 45, 90, 150, 90, 90, 165, 30, 135]]
+
+fn g_par_time(episode int, mapnum int) int {
+	if gamemode == .commercial {
+		if gamemission == .doom2 && mapnum >= 1 && mapnum <= doom2_pars.len {
+			return doom2_pars[mapnum - 1]
+		}
+		return 0
+	}
+	if episode >= 1 && episode <= 3 && mapnum >= 1 && mapnum <= 9 {
+		return doom1_pars[episode - 1][mapnum]
+	}
+	return 0
+}
 
 fn g_do_reborn(playernum int) {
 	if playernum < 0 || playernum >= players.len {
@@ -50,6 +74,8 @@ fn g_do_completed() {
 	}
 	secret := intermission_secret()
 	set_intermission_secret(false)
+	secretexit = secret
+	wminfo.partime = g_par_time(gameepisode, gamemap) * ticrate
 	if gamemode != .commercial {
 		if gamemap == 8 {
 			// The episode's last map ends in the finale.
@@ -143,6 +169,8 @@ pub fn g_init_new(skill int, episode int, mapnum int) {
 	gamemap = mapnum
 	paused = false
 	render_show_menu = false
+	menu_over_game = false
+	rt_menu_over_game = false
 	usergame = true
 	demoplayback = false
 	// The player's own game ends the title loop.
@@ -234,6 +262,13 @@ pub fn g_secret_exit_level() {
 }
 
 pub fn g_world_done() {
+	// Doom II shows story screens after these maps on the way to the next.
+	if gamemode == .commercial {
+		if gamemap in [6, 11, 20, 30] || (secretexit && gamemap in [15, 31]) {
+			f_start_finale()
+			return
+		}
+	}
 	set_game_action(.worlddone)
 }
 
@@ -405,6 +440,9 @@ pub fn g_responder(ev &Event) bool {
 			return true
 		}
 		return false
+	}
+	if gamestate == .finale {
+		return f_responder(ev)
 	}
 	if gamestate != .level {
 		return false

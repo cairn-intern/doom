@@ -13,6 +13,10 @@ struct PatchImage {
 __global patch_cache = map[string]PatchImage{}
 __global patch_cache_wad = ''
 
+// When compositing the 2D HUD over a ray-traced frame, mark covered pixels.
+__global rt_ui_mask_on = false
+__global rt_ui_mask = []u8{}
+
 fn patch_cache_key(wad_path string, name string) string {
 	return '${wad_path}::${name.to_upper()}'
 }
@@ -142,6 +146,11 @@ fn draw_patch_column(mut dest []u8, x int, y int, img PatchImage, col int, src_c
 				dy := if ignore_offsets { y + topdelta + row } else { y + topdelta + row - img.topoffset }
 				if dy >= 0 && dy < screenheight {
 					dest[dy * screenwidth + dx] = img.data[p]
+					if rt_ui_mask_on && rt_ui_mask.len == screenwidth * screenheight {
+						unsafe {
+							rt_ui_mask[dy * screenwidth + dx] = 1
+						}
+					}
 				}
 				p++
 			}

@@ -130,12 +130,14 @@ pub fn r_point_to_dist(x Fixed, y Fixed) Fixed {
 	return Fixed(i32(math.sqrt(dx * dx + dy * dy)))
 }
 
+const null_subsector = unsafe { &Subsector(nil) }
+
 pub fn r_point_in_subsector(x Fixed, y Fixed) &Subsector {
 	if numnodes <= 0 || nodes.len == 0 {
 		if subsectors.len > 0 {
 			return unsafe { &subsectors[0] }
 		}
-		return unsafe { nil }
+		return null_subsector
 	}
 	mut nodenum := numnodes - 1
 	for (nodenum & nf_subsector) == 0 {
@@ -151,7 +153,7 @@ pub fn r_point_in_subsector(x Fixed, y Fixed) &Subsector {
 		if subsectors.len > 0 {
 			return unsafe { &subsectors[0] }
 		}
-		return unsafe { nil }
+		return null_subsector
 	}
 	return unsafe { &subsectors[ssidx] }
 }

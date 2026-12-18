@@ -69,6 +69,10 @@ pub fn wi_drawer() {
 	}
 	st_draw('WITIME', 16, 168)
 	wi_draw_time(leveltime / ticrate, 144, 168)
+	if wminfo.partime > 0 {
+		st_draw('WIPAR', 176, 168)
+		wi_draw_time(wminfo.partime / ticrate, 304, 168)
+	}
 }
 
 fn wi_draw_number(value int, right int, y int) int {

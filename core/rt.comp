@@ -1,0 +1,366 @@
+#version 460
+#extension GL_EXT_ray_query : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform accelerationStructureEXT tlas;
+layout(std430, set = 0, binding = 1) buffer OutBuf { uint pixels[]; };
+layout(std430, set = 0, binding = 2) readonly buffer TriMeta { uint meta[]; };
+layout(std430, set = 0, binding = 3) readonly buffer Texels { uint texels[]; };
+layout(std430, set = 0, binding = 4) readonly buffer TexInfo { uint texinfo[]; };
+layout(std430, set = 0, binding = 5) readonly buffer Cam {
+    vec4 cam_pos;
+    vec4 cam_right;
+    vec4 cam_up;
+    vec4 cam_fwd;
+    uvec4 params;
+    vec4 prev_pos;
+    vec4 prev_right;
+    vec4 prev_up;
+    vec4 prev_fwd;
+    uvec4 frame;
+};
+layout(std430, set = 0, binding = 6) readonly buffer Sprites { uint sprites[]; };
+layout(std430, set = 0, binding = 7) buffer Hist { vec4 hist[]; };
+
+const uint INF = 0xffffffffu;
+
+struct WorldHit {
+    bool hit;
+    float t;
+    vec3 pos;
+    vec3 n;
+    vec3 dir;
+    uint tid;
+    vec2 uv;
+    float light;
+    uint flags;
+};
+
+struct SpriteHit {
+    bool hit;
+    vec3 col;
+};
+
+vec4 fetch_texel(uint off, uint w, uint h, int x, int y, bool clamp_edges) {
+    if (clamp_edges) {
+        x = clamp(x, 0, int(w) - 1);
+        y = clamp(y, 0, int(h) - 1);
+    } else {
+        x = ((x % int(w)) + int(w)) % int(w);
+        y = ((y % int(h)) + int(h)) % int(h);
+    }
+    uint p = texels[off + uint(y) * w + uint(x)];
+    return vec4(float(p & 255u), float((p >> 8) & 255u), float((p >> 16) & 255u),
+        float((p >> 24) & 255u)) / 255.0;
+}
+
+vec4 sample_mip(uint base, uint w, uint h, bool clamp_edges, vec2 uv) {
+    vec2 tc = (clamp_edges ? uv : fract(uv)) * vec2(float(w), float(h)) - 0.5;
+    vec2 f = fract(tc);
+    ivec2 i = ivec2(floor(tc));
+    vec4 c00 = fetch_texel(base, w, h, i.x, i.y, clamp_edges);
+    vec4 c10 = fetch_texel(base, w, h, i.x + 1, i.y, clamp_edges);
+    vec4 c01 = fetch_texel(base, w, h, i.x, i.y + 1, clamp_edges);
+    vec4 c11 = fetch_texel(base, w, h, i.x + 1, i.y + 1, clamp_edges);
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+uint mip_levels(uint w, uint h) {
+    uint l = 0u;
+    while (w > 1u || h > 1u) {
+        w = max(1u, w >> 1u);
+        h = max(1u, h >> 1u);
+        l++;
+    }
+    return l;
+}
+
+uint mip_offset(uint base, uint w, uint h, uint level) {
+    uint off = base;
+    uint cw = w;
+    uint ch = h;
+    for (uint i = 0u; i < level; i++) {
+        off += cw * ch;
+        cw = max(1u, cw >> 1u);
+        ch = max(1u, ch >> 1u);
+    }
+    return off;
+}
+
+vec4 sample_tex4(uint tid, vec2 uv, float lod) {
+    if (tid == INF) return vec4(0.0);
+    uint base = tid * 4u;
+    uint off = texinfo[base];
+    uint w = texinfo[base + 1u];
+    uint h = texinfo[base + 2u];
+    uint flags = texinfo[base + 3u];
+    if (w == 0u || h == 0u) return vec4(0.0);
+    bool clamp_edges = (flags & 1u) != 0u;
+    if (lod <= 0.0) {
+        vec2 tc = clamp_edges ? uv : fract(uv);
+        ivec2 i = ivec2(floor(tc * vec2(float(w), float(h))));
+        return fetch_texel(off, w, h, i.x, i.y, clamp_edges);
+    }
+    uint maxl = mip_levels(w, h);
+    float l = clamp(lod, 0.0, float(maxl));
+    uint l0 = uint(floor(l));
+    uint l1 = min(l0 + 1u, maxl);
+    float f = l - float(l0);
+    uint off0 = mip_offset(off, w, h, l0);
+    uint w0 = max(1u, w >> l0);
+    uint h0 = max(1u, h >> l0);
+    vec4 c0 = sample_mip(off0, w0, h0, clamp_edges, uv);
+    if (l1 == l0) return c0;
+    uint off1 = mip_offset(off, w, h, l1);
+    uint w1 = max(1u, w >> l1);
+    uint h1 = max(1u, h >> l1);
+    vec4 c1 = sample_mip(off1, w1, h1, clamp_edges, uv);
+    return mix(c0, c1, f);
+}
+
+vec3 sky_color(vec3 dir) {
+    uint sky = params.z;
+    if (sky == INF) return vec3(0.12, 0.16, 0.26);
+    float ang = atan(dir.y, dir.x) / 6.28318530718 + 0.5;
+    float elev = clamp(0.5 - dir.z * 1.2, 0.0, 1.0);
+    return sample_tex4(sky, vec2(ang * 2.0, elev), 1.0).rgb;
+}
+
+WorldHit query_world(vec3 origin, vec3 dir, float tmax) {
+    WorldHit h;
+    h.hit = false;
+    h.t = tmax;
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, 0xff, origin, 0.001, dir, tmax);
+    while (rayQueryProceedEXT(rq)) {}
+    if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionTriangleEXT)
+        return h;
+    h.hit = true;
+    h.t = rayQueryGetIntersectionTEXT(rq, true);
+    h.dir = dir;
+    h.pos = origin + dir * h.t;
+    uint prim = rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+    vec2 b = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+    uint base = prim * 12u;
+    h.tid = meta[base];
+    h.light = uintBitsToFloat(meta[base + 1u]);
+    h.n = vec3(uintBitsToFloat(meta[base + 2u]), uintBitsToFloat(meta[base + 3u]),
+        uintBitsToFloat(meta[base + 4u]));
+    if (dot(h.n, dir) > 0.0) h.n = -h.n;
+    vec2 uv0 = vec2(uintBitsToFloat(meta[base + 5u]), uintBitsToFloat(meta[base + 6u]));
+    vec2 uv1 = vec2(uintBitsToFloat(meta[base + 7u]), uintBitsToFloat(meta[base + 8u]));
+    vec2 uv2 = vec2(uintBitsToFloat(meta[base + 9u]), uintBitsToFloat(meta[base + 10u]));
+    h.uv = uv0 * (1.0 - b.x - b.y) + uv1 * b.x + uv2 * b.y;
+    h.flags = meta[base + 11u];
+    return h;
+}
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+vec3 cosine_hemisphere(vec3 n, vec2 u) {
+    float r = sqrt(u.x);
+    float theta = 6.28318530718 * u.y;
+    vec3 upv = abs(n.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 t = normalize(cross(upv, n));
+    vec3 b = cross(n, t);
+    return normalize(t * (r * cos(theta)) + b * (r * sin(theta)) +
+        n * sqrt(max(0.0, 1.0 - u.x)));
+}
+
+// One bounce of indirect diffuse light: trace a cosine-weighted ray and
+// return the radiance of whatever it hits.
+vec3 gi_radiance(vec3 origin, vec3 n, vec2 seed) {
+    vec3 wo = cosine_hemisphere(n, vec2(hash12(seed), hash12(seed + vec2(19.0, 7.0))));
+    WorldHit h = query_world(origin + n * 0.5, wo, 100000.0);
+    if (!h.hit) return sky_color(wo) * 0.6;
+    float foot = h.t * 0.005 / max(abs(dot(h.n, wo)), 0.15);
+    float lod = log2(max(foot, 1.0));
+    vec3 albedo = sample_tex4(h.tid, h.uv, lod).rgb;
+    vec3 ldir = normalize(vec3(0.35, 0.45, 0.82));
+    float ndl = max(dot(h.n, ldir), 0.0);
+    float atten = 0.65 + 0.35 * exp(-h.t * 0.0003);
+    return albedo * h.light * atten * (0.55 + 0.45 * ndl);
+}
+
+SpriteHit query_sprites(vec3 origin, vec3 dir, float tmax, float pix_ang) {
+    SpriteHit out_hit;
+    out_hit.hit = false;
+    out_hit.col = vec3(0.0);
+    uint nspr = params.w;
+    float best = tmax;
+    for (uint i = 0u; i < nspr; i++) {
+        uint so = i * 16u;
+        vec3 c = vec3(uintBitsToFloat(sprites[so]), uintBitsToFloat(sprites[so + 1u]),
+            uintBitsToFloat(sprites[so + 2u]));
+        float slight = uintBitsToFloat(sprites[so + 3u]);
+        vec3 rv = vec3(uintBitsToFloat(sprites[so + 4u]), uintBitsToFloat(sprites[so + 5u]),
+            uintBitsToFloat(sprites[so + 6u]));
+        uint stid = sprites[so + 7u];
+        vec3 uv3 = vec3(uintBitsToFloat(sprites[so + 8u]), uintBitsToFloat(sprites[so + 9u]),
+            uintBitsToFloat(sprites[so + 10u]));
+        uint sflags = sprites[so + 11u];
+        vec3 sn = cross(rv, uv3);
+        float denom = dot(dir, sn);
+        if (abs(denom) < 1e-6) continue;
+        float ts = dot(c - origin, sn) / denom;
+        if (ts < 0.001 || ts >= best) continue;
+        vec3 hp = origin + dir * ts;
+        vec3 rel = hp - c;
+        float a = dot(rel, rv) / max(dot(rv, rv), 1e-6);
+        float bcoord = dot(rel, uv3) / max(dot(uv3, uv3), 1e-6);
+        if (abs(a) > 1.0 || abs(bcoord) > 1.0) continue;
+        vec2 suv = vec2(a * 0.5 + 0.5, 0.5 - bcoord * 0.5);
+        if ((sflags & 1u) != 0u) suv.x = 1.0 - suv.x;
+        float lod = log2(max(ts * pix_ang, 1.0));
+        vec4 tex = sample_tex4(stid, suv, lod);
+        if (tex.a < 0.5) continue;
+        best = ts;
+        out_hit.hit = true;
+        out_hit.col = tex.rgb * slight * (0.6 + 0.4 * exp(-ts * 0.0004));
+    }
+    return out_hit;
+}
+
+
+bool sprite_occludes(vec3 origin, vec3 dir, float tmax) {
+    uint nspr = params.w;
+    for (uint i = 0u; i < nspr; i++) {
+        uint so = i * 16u;
+        vec3 c = vec3(uintBitsToFloat(sprites[so]), uintBitsToFloat(sprites[so + 1u]),
+            uintBitsToFloat(sprites[so + 2u]));
+        vec3 rv = vec3(uintBitsToFloat(sprites[so + 4u]), uintBitsToFloat(sprites[so + 5u]),
+            uintBitsToFloat(sprites[so + 6u]));
+        uint stid = sprites[so + 7u];
+        vec3 uv3 = vec3(uintBitsToFloat(sprites[so + 8u]), uintBitsToFloat(sprites[so + 9u]),
+            uintBitsToFloat(sprites[so + 10u]));
+        uint sflags = sprites[so + 11u];
+        vec3 sn = cross(rv, uv3);
+        float denom = dot(dir, sn);
+        if (abs(denom) < 1e-6) continue;
+        float ts = dot(c - origin, sn) / denom;
+        if (ts <= 0.001 || ts >= tmax) continue;
+        vec3 rel = (origin + dir * ts) - c;
+        float a = dot(rel, rv) / max(dot(rv, rv), 1e-6);
+        float bcoord = dot(rel, uv3) / max(dot(uv3, uv3), 1e-6);
+        if (abs(a) > 1.0 || abs(bcoord) > 1.0) continue;
+        vec2 suv = vec2(a * 0.5 + 0.5, 0.5 - bcoord * 0.5);
+        if ((sflags & 1u) != 0u) suv.x = 1.0 - suv.x;
+        if (sample_tex4(stid, suv, 0.0).a >= 0.5) return true;
+    }
+    return false;
+}
+
+vec3 trace_simple(vec3 origin, vec3 dir, float tmax, float pix_ang) {
+    WorldHit wh = query_world(origin, dir, tmax);
+    if (!wh.hit) return sky_color(dir);
+    float foot = wh.t * pix_ang * 0.75 / max(abs(dot(wh.n, dir)), 0.15);
+    float lod = log2(max(foot, 1.0));
+    vec3 albedo = sample_tex4(wh.tid, wh.uv, lod).rgb;
+    return albedo * wh.light * (0.65 + 0.35 * exp(-wh.t * 0.0003));
+}
+
+vec3 trace(vec3 origin, vec3 dir, float tmax, float pix_ang) {
+    uint w = params.x;
+    uint h = params.y;
+    uint idx = gl_GlobalInvocationID.y * w + gl_GlobalInvocationID.x;
+    WorldHit wh = query_world(origin, dir, tmax);
+    float stmax = wh.hit ? wh.t : tmax;
+    SpriteHit sh = query_sprites(origin, dir, stmax, pix_ang);
+    if (sh.hit) {
+        hist[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+        return sh.col;
+    }
+    if (!wh.hit) {
+        hist[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+        return sky_color(dir);
+    }
+
+    float foot = wh.t * pix_ang * 0.75 / max(abs(dot(wh.n, dir)), 0.15);
+    float lod = log2(max(foot, 1.0));
+    vec3 albedo = sample_tex4(wh.tid, wh.uv, lod).rgb;
+    vec3 n = wh.n;
+    vec3 pos = wh.pos;
+
+    // Sunlight plus one shadow ray traced through the acceleration structure.
+    vec3 ldir = normalize(vec3(0.35, 0.45, 0.82));
+    float ndl = max(dot(n, ldir), 0.0);
+    float shadow = 1.0;
+    if (ndl > 0.0) {
+        rayQueryEXT srq;
+        rayQueryInitializeEXT(srq, tlas,
+            gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT, 0xff,
+            pos + n * 0.5, 0.001, ldir, 100000.0);
+        while (rayQueryProceedEXT(srq)) {}
+        if (rayQueryGetIntersectionTypeEXT(srq, true) == gl_RayQueryCommittedIntersectionTriangleEXT
+            || sprite_occludes(pos + n * 0.5, ldir, 100000.0))
+            shadow = 0.35;
+    }
+    float atten = 0.65 + 0.35 * exp(-wh.t * 0.0003);
+    vec3 direct = albedo * wh.light * atten * (0.5 + 0.5 * ndl * shadow);
+
+    // A faint, slightly roughened ray-traced reflection, kept subtle so the
+    // floors and walls still read as Doom's matte surfaces.
+    vec2 pix = vec2(gl_GlobalInvocationID.xy);
+    vec2 jpix = pix + vec2(float(frame.x) * 13.0, float(frame.x) * 29.0);
+    float h1 = fract(sin(dot(jpix, vec2(12.9898, 78.233))) * 43758.5453);
+    float h2 = fract(sin(dot(jpix + vec2(17.0, 31.0), vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 upv = abs(n.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tng = normalize(cross(upv, n));
+    vec3 bitng = cross(n, tng);
+    vec3 rdir = normalize(reflect(dir, n) + (tng * (h1 - 0.5) + bitng * (h2 - 0.5)) * 0.10);
+    vec3 rcol = trace_simple(pos + n * 0.5, rdir, 6000.0, pix_ang);
+    float rweight = ((wh.flags & 1u) != 0u) ? 0.06 : 0.02;
+    vec3 indirect = rcol * rweight;
+
+    // One-bounce global illumination, jittered per frame and accumulated in
+    // world space so the same surface keeps receiving new samples as the
+    // camera moves.
+    vec2 seed = pix * 0.37 + n.xy * 11.0 +
+        vec2(float(frame.x) * 0.6180339, float(frame.x) * 0.4142135);
+    vec3 gi = gi_radiance(pos, n, seed);
+    indirect += albedo * wh.light * gi * 0.85;
+
+    float cur_depth = dot(pos - cam_pos.xyz, cam_fwd.xyz);
+    vec3 accum = indirect;
+    if (frame.y != 0u) {
+        vec3 rel = pos - prev_pos.xyz;
+        float pdepth = dot(rel, prev_fwd.xyz);
+        if (pdepth > 0.1) {
+            float nx = dot(rel, prev_right.xyz) /
+                (pdepth * max(dot(prev_right.xyz, prev_right.xyz), 1e-6));
+            float ny = dot(rel, prev_up.xyz) /
+                (pdepth * max(dot(prev_up.xyz, prev_up.xyz), 1e-6));
+            vec2 puv = vec2(nx * 0.5 + 0.5, 0.5 - ny * 0.5);
+            if (puv.x >= 0.0 && puv.x < 1.0 && puv.y >= 0.0 && puv.y < 1.0) {
+                ivec2 opix = clamp(ivec2(puv * vec2(float(w), float(h))),
+                    ivec2(0), ivec2(int(w) - 1, int(h) - 1));
+                vec4 hv = hist[uint(opix.y) * w + uint(opix.x)];
+                if (hv.a > 0.0 && abs(hv.a - pdepth) < max(0.5, pdepth * 0.03)) {
+                    accum = mix(hv.rgb, indirect, 0.12);
+                }
+            }
+        }
+    }
+    hist[idx] = vec4(accum, cur_depth);
+    return direct + accum;
+}
+
+void main() {
+    uvec2 p = gl_GlobalInvocationID.xy;
+    uint w = params.x;
+    uint h = params.y;
+    if (p.x >= w || p.y >= h) return;
+    vec2 ndc = (vec2(p) + 0.5) / vec2(float(w), float(h)) * 2.0 - 1.0;
+    ndc.y = -ndc.y;
+    vec3 dir = normalize(cam_fwd.xyz + cam_right.xyz * ndc.x + cam_up.xyz * ndc.y);
+    float pix_ang = length(cam_up.xyz) * 2.0 / float(h);
+    vec3 col = trace(cam_pos.xyz, dir, 100000.0, pix_ang);
+    col = clamp(col, 0.0, 1.0);
+    pixels[p.y * w + p.x] = uint(col.x * 255.0 + 0.5) | (uint(col.y * 255.0 + 0.5) << 8) |
+        (uint(col.z * 255.0 + 0.5) << 16) | (0xffu << 24);
+}

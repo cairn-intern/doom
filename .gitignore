@@ -26,3 +26,6 @@ libdoom.a
 /vdoom
 /doom
 out/
+
+# ignore local Doom II resource file:
+/wads/doom2.wad

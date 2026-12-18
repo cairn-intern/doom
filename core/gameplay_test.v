@@ -356,6 +356,35 @@ fn test_menu_pauses_and_resumes() {
 	assert players[0].mo != unsafe { nil }
 }
 
+// The in-game menu keeps the frozen game view behind it, as Doom does,
+// instead of switching to the title screen.
+fn test_pause_menu_uses_the_frozen_game_view() {
+	game_start()
+	game_tics(5, 0)
+	render_tick_frame()
+	game_frame := i_video_buffer.clone()
+	escape := Event{
+		typ:   .keydown
+		data1: key_escape
+	}
+	assert g_responder(&escape)
+	assert menuactive && paused && render_show_menu && menu_over_game
+	assert menu_backdrop2d.len == screenwidth * screenheight
+	render_tick_frame()
+	assert render_menu_base.len == screenwidth * screenheight
+	assert render_menu_base[0] == game_frame[0]
+	mut changed := false
+	for i in 0 .. screenwidth * screenheight {
+		if render_menu_base[i] != game_frame[i] {
+			changed = true
+			break
+		}
+	}
+	assert changed
+	assert m_responder(&escape)
+	assert !menuactive && !paused && !render_show_menu && !menu_over_game
+}
+
 // A map without a player start leaves the player unspawned in the reborn
 // state; that must not reload the level every tic.
 fn test_missing_player_start_does_not_reload_forever() {

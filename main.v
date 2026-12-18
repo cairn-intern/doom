@@ -32,6 +32,7 @@ fn main() {
 	mut warp_episode := 0
 	mut warp_map := 0
 	mut skill_arg := 0
+	mut raytrace_flag := false
 
 	for i := 0; i < args.len; i++ {
 		arg := args[i]
@@ -109,6 +110,9 @@ fn main() {
 			}
 			'--window' {
 				show_window = true
+			}
+			'--raytrace', '--rt' {
+				raytrace_flag = true
 			}
 			'--animate' {
 				animate = true
@@ -243,6 +247,7 @@ fn main() {
 		os.setenv('VDoomZoneMB', zone_mb.str(), true)
 	}
 	core.i_print_startup_banner('vdoom (V port)')
+	core.i_set_raytrace_enabled(raytrace_flag)
 	core.boot()
 	core.r_init()
 	core.d_iwad_init(wad_path)
@@ -454,6 +459,7 @@ fn print_usage() {
 	println('  --out <path>         output path for extraction')
 	println('  --patch <name>       decode and render a patch lump (eg TITLEPIC)')
 	println('  --window             open a simple live window (blocks until closed)')
+	println('  --raytrace, --rt     render the 3D view with Vulkan ray tracing at 1280x720')
 	println('  --animate            animate the frame in window mode')
 	println('  --interpic           render INTERPIC (if present)')
 	println('  --menu               render the main menu overlay (if patches exist)')
@@ -476,5 +482,5 @@ fn print_usage() {
 	println('  -h, --help           show this help')
 	println('')
 	println('defaults:')
-	println('  DOOM_WAD env var, or wads/doom1.wad, wads/freedoom1.wad, wads/freedoom2.wad')
+	println('  DOOM_WAD env var, or a WAD in wads/ (doom2.wad, doom1.wad, freedoom1.wad, freedoom2.wad)')
 }

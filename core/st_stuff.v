@@ -274,6 +274,11 @@ fn draw_weapon_column(mut dest []u8, x int, y int, img PatchImage, col int) {
 			dy := y + topdelta + row - img.topoffset
 			if dy >= 0 && dy < r_viewheight {
 				dest[dy * screenwidth + dx] = img.data[p]
+				if rt_ui_mask_on && rt_ui_mask.len == screenwidth * screenheight {
+					unsafe {
+						rt_ui_mask[dy * screenwidth + dx] = 1
+					}
+				}
 			}
 			p++
 		}

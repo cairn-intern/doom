@@ -73,3 +73,11 @@ fn test_all_freedoom1_maps() {
 fn test_all_freedoom2_maps() {
 	all_maps_play('freedoom2.wad', 32)
 }
+
+// Doom II is not redistributable, so only check it when it is in wads/.
+fn test_all_doom2_maps() {
+	if !os.is_file(os.join_path(os.dir(@FILE), '..', 'wads', 'doom2.wad')) {
+		return
+	}
+	all_maps_play('doom2.wad', 32)
+}

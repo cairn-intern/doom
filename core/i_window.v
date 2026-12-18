@@ -35,15 +35,14 @@ mut:
 }
 
 fn (mut app WindowApp) init() {
-	if screenwidth <= 0 || screenheight <= 0 {
-		return
-	}
-	if screenwidth * screenheight <= 0 {
+	w := if i_raytrace_enabled() { rt_width } else { screenwidth }
+	h := if i_raytrace_enabled() { rt_height } else { screenheight }
+	if w <= 0 || h <= 0 {
 		return
 	}
 	app.image_idx = app.ctx.new_streaming_image(
-		screenwidth,
-		screenheight,
+		w,
+		h,
 		4,
 		pixel_format: .rgba8
 		min_filter: .nearest
@@ -52,7 +51,7 @@ fn (mut app WindowApp) init() {
 	if app.image_idx < 0 {
 		return
 	}
-	app.rgba = []u8{len: screenwidth * screenheight * 4}
+	app.rgba = []u8{len: w * h * 4}
 }
 
 fn (mut app WindowApp) frame() {
@@ -101,9 +100,19 @@ fn (mut app WindowApp) frame() {
 	}
 
 	rgb := i_last_rgb()
-	has_valid_frame := rgb.len == screenwidth * screenheight * 3
+	rt_mode := i_raytrace_enabled()
+	rt_frame := rt_display_rgba()
+	mut has_valid_frame := false
+	if rt_mode {
+		if rt_frame.len == rt_width * rt_height * 4 {
+			app.ctx.update_pixel_data(app.image_idx, &rt_frame[0])
+			has_valid_frame = app.image_idx >= 0
+		}
+	} else {
+		has_valid_frame = rgb.len == screenwidth * screenheight * 3
+	}
 	
-	if has_valid_frame && app.image_idx >= 0 && app.rgba.len == screenwidth * screenheight * 4 {
+	if has_valid_frame && !rt_mode && app.image_idx >= 0 && app.rgba.len == screenwidth * screenheight * 4 {
 		// Convert RGB -> RGBA once per frame, then upload as a streaming texture.
 		for i := 0; i < screenwidth * screenheight; i++ {
 			src := i * 3
@@ -114,9 +123,16 @@ fn (mut app WindowApp) frame() {
 			app.rgba[dst + 3] = 255
 		}
 		app.ctx.update_pixel_data(app.image_idx, &app.rgba[0])
-
+	}
+	if has_valid_frame {
 		// Choose target aspect based on configured presentation mode.
-		target_aspect := if i_aspect_mode() == 'doom43' { f32(4.0 / 3.0) } else { f32(screenwidth) / f32(screenheight) }
+		target_aspect := if rt_mode {
+			f32(rt_width) / f32(rt_height)
+		} else if i_aspect_mode() == 'doom43' {
+			f32(4.0 / 3.0)
+		} else {
+			f32(screenwidth) / f32(screenheight)
+		}
 
 		// Use logical sizes for viewport math and drawing coordinates.
 		mut view_w := logical.width
@@ -376,7 +392,7 @@ pub fn show_window_if_enabled() {
 	}
 
 	rgb := i_last_rgb()
-	if rgb.len != screenwidth * screenheight * 3 {
+	if !i_raytrace_enabled() && rgb.len != screenwidth * screenheight * 3 {
 		println('window: no RGB frame available to display')
 		return
 	}
@@ -389,8 +405,14 @@ pub fn show_window_if_enabled() {
 	}
 
 	// Window size follows the selected aspect mode.
-	win_w := screenwidth * scale
-	win_h := if i_aspect_mode() == 'doom43' { screenheight_4_3 * scale } else { screenheight * scale }
+	win_w := if i_raytrace_enabled() { rt_width } else { screenwidth * scale }
+	win_h := if i_raytrace_enabled() {
+		rt_height
+	} else if i_aspect_mode() == 'doom43' {
+		screenheight_4_3 * scale
+	} else {
+		screenheight * scale
+	}
 
 	app.ctx = gg.new_context(
 		width: win_w

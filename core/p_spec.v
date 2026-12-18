@@ -196,10 +196,12 @@ pub fn p_init_switch_list() {
 	}
 }
 
+const null_sector = unsafe { &Sector(nil) }
+
 // Return the sector on the other side of a line, or nil.
 pub fn get_next_sector(line &Line, sec &Sector) &Sector {
 	if int(line.flags) & ml_twosided == 0 {
-		return unsafe { nil }
+		return null_sector
 	}
 	if voidptr(line.frontsector) == voidptr(sec) {
 		return line.backsector
