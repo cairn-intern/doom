@@ -16,6 +16,8 @@ core/        the engine
 wads/        doom1.wad (shareware), Freedoom, and doom2.wad when provided
 ```
 
+`doom1.wad` is the shareware episode under the license in `wads/doom-wad-shareware-license.txt`; the Freedoom WADs are under the BSD 3-clause license in `wads/freedoom-license.txt`.
+
 ## Building
 
 You need a current V compiler (tested with V 0.5.3). The only C libraries are the ones V's own `gg` and `sokol.audio` modules use for the window and for sound, plus the Vulkan loader for the optional ray-traced mode. On Linux that means the ALSA development headers (`libasound2-dev` on Debian and Ubuntu), the Vulkan headers and loader (`libvulkan-dev`), next to the usual X11 or Wayland ones. Running `--raytrace` needs a Vulkan GPU and driver with `VK_KHR_ray_query` (tested on an RTX 5070); the software renderer does not touch Vulkan at runtime.
