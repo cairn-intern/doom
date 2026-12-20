@@ -245,7 +245,7 @@ fn test_controller_reaches_the_super_shotgun() {
 	weapon_request = -1
 	joy_cycle_weapon(1)
 	assert weapon_request == int(WeaponType.shotgun)
-	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p.cmd.buttons = u8(bt_change | (weapon_request * (1 << bt_weaponshift)))
 	p_change_weapon(mut p)
 	assert p.pendingweapon == .supershotgun
 	// And back down to the shotgun.
@@ -253,7 +253,7 @@ fn test_controller_reaches_the_super_shotgun() {
 	p.pendingweapon = .nochange
 	joy_cycle_weapon(-1)
 	assert weapon_request == int(WeaponType.shotgun)
-	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p.cmd.buttons = u8(bt_change | (weapon_request * (1 << bt_weaponshift)))
 	p_change_weapon(mut p)
 	assert p.pendingweapon == .shotgun
 	weapon_request = -1
@@ -314,7 +314,7 @@ fn test_controller_steps_back_from_the_chainsaw() {
 	weapon_request = -1
 	joy_cycle_weapon(-1)
 	assert weapon_request != int(WeaponType.fist)
-	p.cmd.buttons = u8(bt_change | (weapon_request << bt_weaponshift))
+	p.cmd.buttons = u8(bt_change | (weapon_request * (1 << bt_weaponshift)))
 	p.pendingweapon = .nochange
 	p_change_weapon(mut p)
 	assert p.pendingweapon != .nochange && p.pendingweapon != .chainsaw
