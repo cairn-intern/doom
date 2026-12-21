@@ -10,14 +10,15 @@ fn sky_test_pick(mode GameMode, episode int, mapnum int) int {
 	gamemode = mode
 	gameepisode = episode
 	gamemap = mapnum
-	rv.colormap = []u8{}
-	rv.sky_tex = -1
 	r_load_view_data()
 	return rv.sky_tex
 }
 
 fn test_sky_selected_by_episode_and_map() {
 	iwad_path = os.join_path(os.dir(@FILE), '..', 'wads', 'doom1.wad')
+	// Start from the state before the first frame loads the view data.
+	rv.colormap = []u8{}
+	rv.sky_tex = -1
 	// Stand-ins for the four sky textures; the name cache is consulted
 	// before any WAD lookup, so no real SKY2..SKY4 lumps are needed.
 	texture_num_cache['SKY1'] = 10

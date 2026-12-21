@@ -281,12 +281,13 @@ fn r_sky_texture_num() int {
 // Loads the light tables and the sky. Needs the IWAD, so it runs on the
 // first frame rather than at startup.
 fn r_load_view_data() {
-	if rv.colormap.len > 0 {
-		return
+	if rv.colormap.len == 0 {
+		wad := get_iwad() or { return }
+		rv.colormap = wad.read_lump('COLORMAP') or { []u8{} }
+		skyflatnum = get_flat_num_for_name(skyflatname)
 	}
-	wad := get_iwad() or { return }
-	rv.colormap = wad.read_lump('COLORMAP') or { []u8{} }
-	skyflatnum = get_flat_num_for_name(skyflatname)
+	// The sky changes with the episode or map group, so refresh it every
+	// call rather than only when the colormap loads.
 	rv.sky_tex = r_sky_texture_num()
 }
 
