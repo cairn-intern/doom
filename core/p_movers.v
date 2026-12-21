@@ -1178,12 +1178,14 @@ pub fn ev_turn_tag_lights_off(line &Line) {
 
 // Turn line's tag lights on.
 pub fn ev_light_turn_on(line &Line, level int) {
+	// Doom keeps the level mutated across all tagged sectors, so a
+	// maximum found for one sector carries into the later ones.
+	mut bright := level
 	for i in 0 .. numsectors {
 		mut sector := unsafe { &sectors[i] }
 		if sector.tag != line.tag {
 			continue
 		}
-		mut bright := level
 		// bright = 0 means to search for highest light level surrounding sector
 		if bright == 0 {
 			for j in 0 .. sector.linecount {

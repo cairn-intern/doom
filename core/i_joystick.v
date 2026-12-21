@@ -54,10 +54,12 @@ const joy_kernel_button_map_len = 512
 
 // Fastest movement and turn a fully pushed stick asks for, per tic; and with
 // run held, as Shift does on the keyboard.
-const joy_move_max = 50
-const joy_turn_max = 1280
-const joy_run_move_max = 127
-const joy_run_turn_max = 2560
+const joy_move_max = 25
+const joy_side_max = 24
+const joy_turn_max = 640
+const joy_run_move_max = 50
+const joy_run_side_max = 40
+const joy_run_turn_max = 1280
 
 __global joy_axes = []int{len: joy_max_axes}
 __global joy_buttons = []bool{len: joy_max_buttons}
@@ -207,9 +209,10 @@ fn g_add_joystick(mut cmd TicCmd) {
 	// A trigger rests at the bottom of its range and reads positive past half.
 	run := joy_axes[joy_axis_run] > 0 || joy_button(joy_button_run)
 	move_max := if run { joy_run_move_max } else { joy_move_max }
+	side_max := if run { joy_run_side_max } else { joy_side_max }
 	turn_max := if run { joy_run_turn_max } else { joy_turn_max }
 	mut forward := -joy_scaled(joy_axes[joy_axis_move_y], move_max)
-	side := joy_scaled(joy_axes[joy_axis_move_x], move_max)
+	side := joy_scaled(joy_axes[joy_axis_move_x], side_max)
 	mut turn := -joy_scaled(joy_axes[joy_axis_turn], turn_max)
 	if joy_axes[joy_axis_pad_y] != 0 {
 		forward = if joy_axes[joy_axis_pad_y] < 0 { move_max } else { -move_max }

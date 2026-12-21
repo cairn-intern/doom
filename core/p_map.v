@@ -474,14 +474,19 @@ fn ptr_aim_traverse(inter &Intercept) bool {
 		if openbottom >= opentop {
 			return false // stop
 		}
+		// A line flagged two sided without a back sector leaves the
+		// opening globals stale; guard the back sector reads and still
+		// apply that opening, as Crispy Doom does.
 		dist := fixed_mul(attackrange, inter.frac)
-		if li.frontsector.floorheight != li.backsector.floorheight {
+		if li.backsector == unsafe { nil }
+			|| li.frontsector.floorheight != li.backsector.floorheight {
 			slope := fixed_div(openbottom - shootz, dist)
 			if slope > bottomslope {
 				bottomslope = slope
 			}
 		}
-		if li.frontsector.ceilingheight != li.backsector.ceilingheight {
+		if li.backsector == unsafe { nil }
+			|| li.frontsector.ceilingheight != li.backsector.ceilingheight {
 			slope := fixed_div(opentop - shootz, dist)
 			if slope < topslope {
 				topslope = slope
@@ -694,7 +699,7 @@ fn pit_radius_attack(thing &Mobj) bool {
 
 // Source is the creature that caused the explosion at spot.
 pub fn p_radius_attack(spot &Mobj, source &Mobj, damage int) {
-	dist := Fixed((damage + (maxradius >> frac_bits)) << frac_bits)
+	dist := Fixed(damage << frac_bits)
 	yh := block_of(spot.y + dist, bmaporgy)
 	yl := block_of(spot.y - dist, bmaporgy)
 	xh := block_of(spot.x + dist, bmaporgx)

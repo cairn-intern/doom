@@ -623,11 +623,7 @@ fn a_tracer(actor &Mobj) {
 		if dist < 1 {
 			dist = 1
 		}
-		slope := if dest.height >= 56 * frac_unit {
-			(dest.z + 40 * frac_unit - actor.z) / dist
-		} else {
-			(dest.z + dest.height * 2 / 3 - actor.z) / dist
-		}
+		slope := (dest.z + 40 * frac_unit - actor.z) / dist
 		if slope < actor.momz {
 			actor.momz -= frac_unit / 8
 		} else {

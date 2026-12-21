@@ -402,10 +402,13 @@ pub fn p_cross_special_line(line &Line, side int, thing &Mobj) {
 			once = false
 		}
 		125 {
-			// monster teleport
+			// monster teleport: only a thing allowed to trigger it
+			// consumes the special (Doom/crispy clear it in the branch)
 			if thing.player == unsafe { nil } {
 				ev_teleport(line, side, thing)
+				ln.special = 0
 			}
+			once = false
 		}
 		130 { ev_do_floor(line, .raise_floor_turbo) }
 		141 { ev_do_ceiling(line, .silent_crush_and_raise) }
@@ -501,15 +504,34 @@ pub fn p_change_switch_texture(line &Line, use_again bool) {
 	for i in 0 .. switchlist.len {
 		mut where := ButtonWhere.top
 		if switchlist[i] == int(side.toptexture) {
-			side.toptexture = i16(switchlist[i ^ 1])
 		} else if switchlist[i] == int(side.midtexture) {
-			side.midtexture = i16(switchlist[i ^ 1])
 			where = .middle
 		} else if switchlist[i] == int(side.bottomtexture) {
-			side.bottomtexture = i16(switchlist[i ^ 1])
 			where = .bottom
 		} else {
 			continue
+		}
+		// Doom/crispy's P_StartButton ignores a press when an active
+		// button already targets this line and slot; toggling again
+		// would queue a stale texture and leave the switch stuck.
+		if use_again {
+			mut active := false
+			for b in buttonlist {
+				if voidptr(b.line) == voidptr(ln) && b.where == where {
+					active = true
+					break
+				}
+			}
+			if active {
+				return
+			}
+		}
+		if where == .top {
+			side.toptexture = i16(switchlist[i ^ 1])
+		} else if where == .middle {
+			side.midtexture = i16(switchlist[i ^ 1])
+		} else {
+			side.bottomtexture = i16(switchlist[i ^ 1])
 		}
 		if line.frontsector != unsafe { nil } {
 			p_sector_sound(line.frontsector, sound)

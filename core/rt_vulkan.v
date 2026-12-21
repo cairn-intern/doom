@@ -137,12 +137,15 @@ __global rtv_pl = u64(0)
 __global rtv_dsl = u64(0)
 __global rtv_dpool = u64(0)
 __global rtv_dset = u64(0)
+__global rtv_dset_b = u64(0)
+__global rtv_hist_flip = false
 __global rtv_cpool = u64(0)
 __global rtv_cmd = u64(0)
 __global rtv_out = RtBuf{}
 __global rtv_cam = RtBuf{}
 __global rtv_sprites = RtBuf{}
 __global rtv_hist = RtBuf{}
+__global rtv_hist_b = RtBuf{}
 __global rtv_frame = []u8{}
 
 // Scene resources, rebuilt when the map changes.
@@ -452,9 +455,11 @@ fn rt_vk_init() bool {
 	rtv_cam = rtv_create_buffer(160, 0x20, 6)
 	rtv_sprites = rtv_create_buffer(8192 * 64, 0x20, 6)
 	rtv_hist = rtv_create_buffer(u64(rt_width * rt_height * 16), 0x20, 1)
+	rtv_hist_b = rtv_create_buffer(u64(rt_width * rt_height * 16), 0x20, 1)
 	rtv_frame = []u8{len: rt_width * rt_height * 4}
 	if rtv_out.buffer == 0 || rtv_cam.buffer == 0 || rtv_sprites.buffer == 0
-		|| rtv_hist.buffer == 0 || rtv_frame.len != rt_width * rt_height * 4 {
+		|| rtv_hist.buffer == 0 || rtv_hist_b.buffer == 0
+		|| rtv_frame.len != rt_width * rt_height * 4 {
 		println('raytracing: output buffer allocation failed')
 		return false
 	}
@@ -548,9 +553,9 @@ fn rtv_init_pipeline() {
 		voidptr(&shader)) != 0 {
 		return
 	}
-	mut binds := []u8{len: 8 * 24}
-	types := [1000150000, 7, 7, 7, 7, 7, 7, 7]
-	for i in 0 .. 8 {
+	mut binds := []u8{len: 9 * 24}
+	types := [1000150000, 7, 7, 7, 7, 7, 7, 7, 7]
+	for i in 0 .. 9 {
 		rtv_w32(mut binds, i * 24, u32(i))
 		rtv_w32(mut binds, i * 24 + 4, u32(types[i]))
 		rtv_w32(mut binds, i * 24 + 8, 1)
@@ -558,21 +563,23 @@ fn rtv_init_pipeline() {
 	}
 	mut dslci := []u8{len: 32}
 	rtv_w32(mut dslci, 0, 32)
-	rtv_w32(mut dslci, 20, 8)
+	rtv_w32(mut dslci, 20, 9)
 	rtv_wptr(mut dslci, 24, rtv_ptr(binds))
 	if rtv_fns.create_dsl(unsafe { voidptr(rtv_dev) }, rtv_ptr(dslci), voidptr(0),
 		voidptr(&rtv_dsl)) != 0 {
 		return
 	}
-	mut psizes := []u8{len: 64}
-	for i in 0 .. 8 {
+	// Two descriptor sets (the history ping-pong pair), so every pool
+	// size count is 2.
+	mut psizes := []u8{len: 9 * 8}
+	for i in 0 .. 9 {
 		rtv_w32(mut psizes, i * 8, u32(types[i]))
-		rtv_w32(mut psizes, i * 8 + 4, 1)
+		rtv_w32(mut psizes, i * 8 + 4, 2)
 	}
 	mut dpci := []u8{len: 40}
 	rtv_w32(mut dpci, 0, 33)
-	rtv_w32(mut dpci, 20, 1)
-	rtv_w32(mut dpci, 24, 8)
+	rtv_w32(mut dpci, 20, 2)
+	rtv_w32(mut dpci, 24, 9)
 	rtv_wptr(mut dpci, 32, rtv_ptr(psizes))
 	if rtv_fns.create_dp(unsafe { voidptr(rtv_dev) }, rtv_ptr(dpci), voidptr(0),
 		voidptr(&rtv_dpool)) != 0 {
@@ -581,13 +588,17 @@ fn rtv_init_pipeline() {
 	mut dsai := []u8{len: 40}
 	rtv_w32(mut dsai, 0, 34)
 	rtv_w64(mut dsai, 16, rtv_dpool)
-	rtv_w32(mut dsai, 24, 1)
-	mut dsl_arr := []u8{len: 8}
+	rtv_w32(mut dsai, 24, 2)
+	mut dsl_arr := []u8{len: 16}
 	rtv_w64(mut dsl_arr, 0, rtv_dsl)
+	rtv_w64(mut dsl_arr, 8, rtv_dsl)
 	rtv_wptr(mut dsai, 32, rtv_ptr(dsl_arr))
-	if rtv_fns.alloc_ds(unsafe { voidptr(rtv_dev) }, rtv_ptr(dsai), voidptr(&rtv_dset)) != 0 {
+	mut dsets := []u64{len: 2}
+	if rtv_fns.alloc_ds(unsafe { voidptr(rtv_dev) }, rtv_ptr(dsai), unsafe { voidptr(&dsets[0]) }) != 0 {
 		return
 	}
+	rtv_dset = dsets[0]
+	rtv_dset_b = dsets[1]
 	mut plci := []u8{len: 48}
 	rtv_w32(mut plci, 0, 30)
 	rtv_w32(mut plci, 20, 1)
@@ -632,38 +643,50 @@ fn rtv_init_pipeline() {
 }
 
 fn rtv_write_descriptors() {
-	// Bindings: 0 TLAS, 1 output, 2 meta, 3 texels, 4 texinfo, 5 camera, 6 sprites, 7 history.
-	mut bufs := [rtv_out, rtv_meta, rtv_texels, rtv_texinfo, rtv_cam, rtv_sprites, rtv_hist]
+	// Bindings: 0 TLAS, 1 output, 2 meta, 3 texels, 4 texinfo, 5 camera,
+	// 6 sprites, 7 history in, 8 history out. Two descriptor sets
+	// ping-pong the history buffers: set A reads rtv_hist and writes
+	// rtv_hist_b, set B the reverse; rt_vk_render alternates them so a
+	// dispatch never reads and writes the same history buffer.
 	mut tlas_arr := []u8{len: 8}
 	rtv_w64(mut tlas_arr, 0, rtv_tlas_handle)
 	mut aswrite := []u8{len: 32}
 	rtv_w32(mut aswrite, 0, 1000150007)
 	rtv_w32(mut aswrite, 16, 1)
 	rtv_wptr(mut aswrite, 24, rtv_ptr(tlas_arr))
-	mut binfo := []u8{len: 7 * 24}
-	for i in 0 .. 7 {
-		rtv_w64(mut binfo, i * 24, bufs[i].buffer)
-		rtv_w64(mut binfo, i * 24 + 8, 0)
-		rtv_w64(mut binfo, i * 24 + 16, if bufs[i].size > 0 { bufs[i].size } else { 16 })
+	mut binfo := []u8{len: 16 * 24}
+	mut writes := []u8{len: 18 * 64}
+	dsets := [rtv_dset, rtv_dset_b]
+	for s in 0 .. 2 {
+		hist_in := if s == 0 { rtv_hist } else { rtv_hist_b }
+		hist_out := if s == 0 { rtv_hist_b } else { rtv_hist }
+		bufs := [rtv_out, rtv_meta, rtv_texels, rtv_texinfo, rtv_cam, rtv_sprites,
+			hist_in, hist_out]
+		for i in 0 .. 8 {
+			o := (s * 8 + i) * 24
+			rtv_w64(mut binfo, o, bufs[i].buffer)
+			rtv_w64(mut binfo, o + 8, 0)
+			rtv_w64(mut binfo, o + 16, if bufs[i].size > 0 { bufs[i].size } else { 16 })
+		}
+		base0 := s * 9 * 64
+		// binding 0: acceleration structure
+		rtv_w32(mut writes, base0, 35)
+		rtv_wptr(mut writes, base0 + 8, rtv_ptr(aswrite))
+		rtv_w64(mut writes, base0 + 16, dsets[s])
+		rtv_w32(mut writes, base0 + 36, 1000150000)
+		rtv_w32(mut writes, base0 + 32, 1)
+		for i in 1 .. 9 {
+			base := base0 + i * 64
+			rtv_w32(mut writes, base, 35)
+			rtv_w64(mut writes, base + 16, dsets[s])
+			rtv_w32(mut writes, base + 24, u32(i))
+			rtv_w32(mut writes, base + 28, 0)
+			rtv_w32(mut writes, base + 32, 1)
+			rtv_w32(mut writes, base + 36, 7)
+			rtv_wptr(mut writes, base + 48, rtv_ptr(binfo[ (s * 8 + i - 1) * 24.. ]))
+		}
 	}
-	mut writes := []u8{len: 8 * 64}
-	// binding 0: acceleration structure
-	rtv_w32(mut writes, 0, 35)
-	rtv_wptr(mut writes, 8, rtv_ptr(aswrite))
-	rtv_w64(mut writes, 16, rtv_dset)
-	rtv_w32(mut writes, 36, 1000150000)
-	rtv_w32(mut writes, 32, 1)
-	for i in 1 .. 8 {
-		base := i * 64
-		rtv_w32(mut writes, base, 35)
-		rtv_w64(mut writes, base + 16, rtv_dset)
-		rtv_w32(mut writes, base + 24, u32(i))
-		rtv_w32(mut writes, base + 28, 0)
-		rtv_w32(mut writes, base + 32, 1)
-		rtv_w32(mut writes, base + 36, 7)
-		rtv_wptr(mut writes, base + 48, rtv_ptr(binfo[ (i - 1) * 24.. ]))
-	}
-	rtv_fns.update_ds(unsafe { voidptr(rtv_dev) }, 8, rtv_ptr(writes), 0, voidptr(0))
+	rtv_fns.update_ds(unsafe { voidptr(rtv_dev) }, 18, rtv_ptr(writes), 0, voidptr(0))
 }
 
 fn rtv_free_scene() {
@@ -928,7 +951,7 @@ pub fn rt_vk_render(cam []u8, spr_bytes []u8) bool {
 	rtv_fns.barrier(rtv_cmd, 0x4000, 0x800, 0, 1, rtv_ptr(mb), 0, voidptr(0), 0, voidptr(0))
 	rtv_fns.bind_pipeline(rtv_cmd, 1, rtv_pipe)
 	mut dset_arr := []u8{len: 8}
-	rtv_w64(mut dset_arr, 0, rtv_dset)
+	rtv_w64(mut dset_arr, 0, if rtv_hist_flip { rtv_dset_b } else { rtv_dset })
 	rtv_fns.bind_ds(rtv_cmd, 1, rtv_pl, 0, 1, rtv_ptr(dset_arr), 0, voidptr(0))
 	gx := u32((rt_width + 7) / 8)
 	gy := u32((rt_height + 7) / 8)
@@ -952,6 +975,8 @@ pub fn rt_vk_render(cam []u8, spr_bytes []u8) bool {
 	unsafe {
 		C.memcpy(rtv_ptr(rtv_frame), rtv_out.ptr, uint(rtv_frame.len))
 	}
+	// The buffer this frame wrote becomes next frame's history input.
+	rtv_hist_flip = !rtv_hist_flip
 	return true
 }
 

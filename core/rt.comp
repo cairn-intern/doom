@@ -21,7 +21,13 @@ layout(std430, set = 0, binding = 5) readonly buffer Cam {
     uvec4 frame;
 };
 layout(std430, set = 0, binding = 6) readonly buffer Sprites { uint sprites[]; };
-layout(std430, set = 0, binding = 7) buffer Hist { vec4 hist[]; };
+// History is ping-ponged: this frame reads the previous frame's history
+// from hist_in and writes its own accumulation to hist_out. Reading and
+// writing one buffer in the same dispatch raced (an invocation could read
+// a pixel another invocation had already overwritten with current-frame
+// data).
+layout(std430, set = 0, binding = 7) readonly buffer HistIn { vec4 hist_in[]; };
+layout(std430, set = 0, binding = 8) buffer HistOut { vec4 hist_out[]; };
 
 const uint INF = 0xffffffffu;
 
@@ -272,11 +278,11 @@ vec3 trace(vec3 origin, vec3 dir, float tmax, float pix_ang) {
     float stmax = wh.hit ? wh.t : tmax;
     SpriteHit sh = query_sprites(origin, dir, stmax, pix_ang);
     if (sh.hit) {
-        hist[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+        hist_out[idx] = vec4(0.0, 0.0, 0.0, -1.0);
         return sh.col;
     }
     if (!wh.hit) {
-        hist[idx] = vec4(0.0, 0.0, 0.0, -1.0);
+        hist_out[idx] = vec4(0.0, 0.0, 0.0, -1.0);
         return sky_color(dir);
     }
 
@@ -339,14 +345,14 @@ vec3 trace(vec3 origin, vec3 dir, float tmax, float pix_ang) {
             if (puv.x >= 0.0 && puv.x < 1.0 && puv.y >= 0.0 && puv.y < 1.0) {
                 ivec2 opix = clamp(ivec2(puv * vec2(float(w), float(h))),
                     ivec2(0), ivec2(int(w) - 1, int(h) - 1));
-                vec4 hv = hist[uint(opix.y) * w + uint(opix.x)];
+                vec4 hv = hist_in[uint(opix.y) * w + uint(opix.x)];
                 if (hv.a > 0.0 && abs(hv.a - pdepth) < max(0.5, pdepth * 0.03)) {
                     accum = mix(hv.rgb, indirect, 0.12);
                 }
             }
         }
     }
-    hist[idx] = vec4(accum, cur_depth);
+    hist_out[idx] = vec4(accum, cur_depth);
     return direct + accum;
 }
 

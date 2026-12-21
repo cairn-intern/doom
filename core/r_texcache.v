@@ -387,4 +387,10 @@ pub fn w_reset_wad_caches() {
 	st_playpal = []u8{}
 	snd_samples = map[int]SndSample{}
 	mus_instruments = []GmInstrument{}
+	// The render view's WAD-derived data goes too: r_load_view_data only
+	// reloads while the colormap is empty, and its flats are cached by
+	// numeric index, which means something else in another WAD.
+	rv.colormap = []u8{}
+	rv.sky_tex = -1
+	rv.flat_cache = map[int][]u8{}
 }

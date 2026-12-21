@@ -32,7 +32,6 @@ fn p_calc_height(mut player Player) {
 		if player.viewz > player.mo.ceilingz - 4 * frac_unit {
 			player.viewz = player.mo.ceilingz - 4 * frac_unit
 		}
-		player.viewz = player.mo.z + player.viewheight
 		return
 	}
 	angle := (fine_angles / 20 * leveltime) & fine_mask

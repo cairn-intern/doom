@@ -320,11 +320,11 @@ fn rt_sc_emit_flat_poly(mut sb RtSceneBuild, poly []RtPt, sec &Sector) {
 	if poly.len < 3 {
 		return
 	}
-	fl := rt_sc_flat_tex(mut sb, int(sec.floorpic))
+	fl := rt_sc_flat_tex(mut sb, flat_translate(int(sec.floorpic)))
 	cl := if int(sec.ceilingpic) == skyflatnum {
 		-1
 	} else {
-		rt_sc_flat_tex(mut sb, int(sec.ceilingpic))
+		rt_sc_flat_tex(mut sb, flat_translate(int(sec.ceilingpic)))
 	}
 	light := rt_sc_light(sec)
 	fz := rt_sc_flat_z(sec.floorheight)
@@ -333,18 +333,20 @@ fn rt_sc_emit_flat_poly(mut sb RtSceneBuild, poly []RtPt, sec &Sector) {
 	for i in 1 .. poly.len - 1 {
 		p1 := poly[i]
 		p2 := poly[i + 1]
+		// Flat V runs along -y: the software renderer maps yfrac from
+		// -viewy (r_plane.v), so +y here would mirror flats north/south.
 		if fl >= 0 && cz > fz {
 			rt_sc_add_tri(mut sb, p0, p1, p2, fz, fz, fz,
-				[f32(p0.x) / 64.0, f32(p0.y) / 64.0]!,
-				[f32(p1.x) / 64.0, f32(p1.y) / 64.0]!,
-				[f32(p2.x) / 64.0, f32(p2.y) / 64.0]!,
+				[f32(p0.x) / 64.0, -f32(p0.y) / 64.0]!,
+				[f32(p1.x) / 64.0, -f32(p1.y) / 64.0]!,
+				[f32(p2.x) / 64.0, -f32(p2.y) / 64.0]!,
 				fl, light, 0.0, 0.0, 1.0, 1)
 		}
 		if cl >= 0 && cz > fz {
 			rt_sc_add_tri(mut sb, p0, p1, p2, cz, cz, cz,
-				[f32(p0.x) / 64.0, f32(p0.y) / 64.0]!,
-				[f32(p1.x) / 64.0, f32(p1.y) / 64.0]!,
-				[f32(p2.x) / 64.0, f32(p2.y) / 64.0]!,
+				[f32(p0.x) / 64.0, -f32(p0.y) / 64.0]!,
+				[f32(p1.x) / 64.0, -f32(p1.y) / 64.0]!,
+				[f32(p2.x) / 64.0, -f32(p2.y) / 64.0]!,
 				cl, light, 0.0, 0.0, -1.0, 1)
 		}
 	}
@@ -524,33 +526,38 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 			ce := f64(sec.ceilingheight) / 65536.0
 			roff := f64(side.rowoffset) / 65536.0
 			flags := int(line.flags)
+			// Animated and switch textures: draw the frame the translation
+			// tables currently select, like the software renderer does.
+			top_tex := texture_translate(int(side.toptexture))
+			bot_tex := texture_translate(int(side.bottomtexture))
+			mid_tex := texture_translate(int(side.midtexture))
 			if other == unsafe { nil } {
-				if int(side.midtexture) >= 0 {
-					th := f64(get_wall_texture(int(side.midtexture)).height)
+				if mid_tex >= 0 {
+					th := f64(get_wall_texture(mid_tex).height)
 					ztop_tex := if (flags & line_dontpegbottom) != 0 { fl + th + roff } else { ce + roff }
-					rt_sc_add_wall_quad(mut sb, p1, p2, fl, ce, ztop_tex,
-						int(side.midtexture), side, nx, ny, light)
+					rt_sc_add_wall_quad(mut sb, p1, p2, fl, ce, ztop_tex, mid_tex,
+						side, nx, ny, light)
 				}
 				continue
 			}
 			ofl := f64(other.floorheight) / 65536.0
 			oce := f64(other.ceilingheight) / 65536.0
-			if ce > oce && int(side.toptexture) >= 0 {
-				th := f64(get_wall_texture(int(side.toptexture)).height)
+			if ce > oce && top_tex >= 0 {
+				th := f64(get_wall_texture(top_tex).height)
 				ztop_tex := if (flags & line_dontpegtop) != 0 { ce + roff } else { oce + th + roff }
-				rt_sc_add_wall_quad(mut sb, p1, p2, oce, ce, ztop_tex, int(side.toptexture),
-					side, nx, ny, light)
+				rt_sc_add_wall_quad(mut sb, p1, p2, oce, ce, ztop_tex, top_tex, side,
+					nx, ny, light)
 			}
-			if fl < ofl && int(side.bottomtexture) >= 0 {
+			if fl < ofl && bot_tex >= 0 {
 				ztop_tex := if (flags & line_dontpegbottom) != 0 { ce + roff } else { ofl + roff }
-				rt_sc_add_wall_quad(mut sb, p1, p2, fl, ofl, ztop_tex,
-					int(side.bottomtexture), side, nx, ny, light)
+				rt_sc_add_wall_quad(mut sb, p1, p2, fl, ofl, ztop_tex, bot_tex, side,
+					nx, ny, light)
 			}
-			if int(side.midtexture) >= 0 {
+			if mid_tex >= 0 {
 				// A masked middle texture hangs in the opening between the
 				// two sectors: it spans max floor to min ceiling and is
 				// pegged from that opening, not the front sector alone.
-				th := f64(get_wall_texture(int(side.midtexture)).height)
+				th := f64(get_wall_texture(mid_tex).height)
 				open_fl := if fl > ofl { fl } else { ofl }
 				open_ce := if ce < oce { ce } else { oce }
 				ztop_tex := if (flags & line_dontpegbottom) != 0 {
@@ -558,8 +565,8 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 				} else {
 					open_ce + roff
 				}
-				rt_sc_add_wall_quad(mut sb, p1, p2, open_fl, open_ce, ztop_tex,
-					int(side.midtexture), side, nx, ny, light)
+				rt_sc_add_wall_quad(mut sb, p1, p2, open_fl, open_ce, ztop_tex, mid_tex, side,
+					nx, ny, light)
 			}
 		}
 	}
@@ -646,6 +653,19 @@ fn rt_scene_hash() u64 {
 	for side in sides {
 		v := u64(u16(side.toptexture)) << 32 | u64(u16(side.bottomtexture)) << 16 | u64(u16(side.midtexture))
 		h = (h ^ v) * 1099511628211
+		// Scrolling walls (special 48) move textureoffset every tic; the
+		// scene must rebuild when an offset changes.
+		v2 := u64(u32(side.textureoffset)) << 32 | u64(u32(side.rowoffset))
+		h = (h ^ v2) * 1099511628211
+	}
+	// Animation state: the translation tables hold the current frame of
+	// every animated texture and flat, so hashing them rebuilds the scene
+	// when an animation advances.
+	for t in texturetranslation {
+		h = (h ^ u64(u32(t))) * 1099511628211
+	}
+	for t in flattranslation {
+		h = (h ^ u64(u32(t))) * 1099511628211
 	}
 	return h
 }

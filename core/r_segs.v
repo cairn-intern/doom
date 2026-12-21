@@ -266,7 +266,7 @@ fn r_store_wall_range(start int, stop int) {
 			ws.silhouette |= sil_top
 		}
 		// allocate space for masked texture tables
-		if int(side.midtexture) > 0 {
+		if int(side.midtexture) >= 0 {
 			rv.masked = true
 			rv.maskedcol = []int{len: stop - start + 1, init: no_masked_col}
 		}
