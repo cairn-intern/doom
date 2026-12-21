@@ -468,26 +468,25 @@ fn ptr_aim_traverse(inter &Intercept) bool {
 		if int(li.flags) & ml_twosided == 0 {
 			return false // stop
 		}
-		if li.backsector == unsafe { nil } {
-			// Flagged two sided but there is no back sector (and
-			// p_line_opening leaves the opening globals stale for one):
-			// the line does not restrict the aim, as in Crispy Doom.
-			return true
-		}
 		// Crosses a two sided line. A two sided line will restrict the
 		// possible target ranges.
 		p_line_opening(li)
 		if openbottom >= opentop {
 			return false // stop
 		}
+		// A line flagged two sided without a back sector leaves the
+		// opening globals stale; guard the back sector reads and still
+		// apply that opening, as Crispy Doom does.
 		dist := fixed_mul(attackrange, inter.frac)
-		if li.frontsector.floorheight != li.backsector.floorheight {
+		if li.backsector == unsafe { nil }
+			|| li.frontsector.floorheight != li.backsector.floorheight {
 			slope := fixed_div(openbottom - shootz, dist)
 			if slope > bottomslope {
 				bottomslope = slope
 			}
 		}
-		if li.frontsector.ceilingheight != li.backsector.ceilingheight {
+		if li.backsector == unsafe { nil }
+			|| li.frontsector.ceilingheight != li.backsector.ceilingheight {
 			slope := fixed_div(opentop - shootz, dist)
 			if slope < topslope {
 				topslope = slope
