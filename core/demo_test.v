@@ -25,7 +25,6 @@ fn demo_start(wad_name string) {
 fn demo_tic() {
 	d_handle_game_action()
 	loop_interface.run_tic(netcmds, playeringame)
-	gametic++
 }
 
 // Walks, turns by amounts that are not whole bytes, fires and uses.
