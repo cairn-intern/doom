@@ -519,14 +519,24 @@ fn mus_note_on(channel int, key int, velocity int) {
 	count := if ins.double { 2 } else { 1 }
 	for n in 0 .. count {
 		slot := mus_free_voice()
-		note := if ins.fixed { ins.fixed_note } else { key }
+		// Doom's GENMIDI handling: fixed-pitch instruments sound at
+		// their fixed note and skip note_offset; other percussion
+		// sounds at note 60 whatever key triggered it.
+		note := if ins.fixed {
+			ins.fixed_note
+		} else if channel == mus_percussion {
+			60
+		} else {
+			key
+		}
+		offset := if ins.fixed { 0 } else { ins.voices[n].note_offset }
 		fine := if n == 1 { f64(ins.fine_tune / 2 - 64) / 32.0 } else { 0.0 }
 		mus_voice_age++
 		mus_voices[slot] = SynthVoice{
 			active:   true
 			channel:  channel
 			key:      key
-			note:     f64(note + ins.voices[n].note_offset)
+			note:     f64(note + offset)
 			velocity: velocity
 			voice:    ins.voices[n]
 			fine:     fine
@@ -645,14 +655,18 @@ pub fn mus_render(mut buf []f32, frames int, rate int) {
 		}
 		if mus_next_event >= mus_song.events.len {
 			if mus_looping {
-				mus_pos = 0
-				mus_next_event = 0
-				for mut v in mus_voices {
-					if v.active {
-						mus_release(mut v)
+				// Loop at the song's length, not at its last event:
+				// trailing time after the final event still plays.
+				if mus_pos >= mus_song.length {
+					mus_pos = 0
+					mus_next_event = 0
+					for mut v in mus_voices {
+						if v.active {
+							mus_release(mut v)
+						}
 					}
+					mus_reset_channels()
 				}
-				mus_reset_channels()
 			} else if mus_pos > mus_song.length + 3 {
 				mus_playing = false
 			}
