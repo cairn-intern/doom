@@ -34,14 +34,12 @@ pub:
 
 pub fn i_zone_base() ZoneMemory {
 	mut default_ram := default_ram_mb
-	mut min_ram := min_ram_mb
+	min_ram := min_ram_mb
 	env_mb := os.getenv('VDoomZoneMB')
 	if env_mb.len > 0 {
 		default_ram = env_mb.int()
-		min_ram = default_ram
 	} else if mb := arg_value('-mb') {
 		default_ram = mb.int()
-		min_ram = default_ram
 	}
 	if default_ram < min_ram {
 		i_error('Unable to allocate ${default_ram} MiB of RAM for zone')
