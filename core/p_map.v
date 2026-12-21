@@ -468,6 +468,12 @@ fn ptr_aim_traverse(inter &Intercept) bool {
 		if int(li.flags) & ml_twosided == 0 {
 			return false // stop
 		}
+		if li.backsector == unsafe { nil } {
+			// Flagged two sided but there is no back sector (and
+			// p_line_opening leaves the opening globals stale for one):
+			// the line does not restrict the aim, as in Crispy Doom.
+			return true
+		}
 		// Crosses a two sided line. A two sided line will restrict the
 		// possible target ranges.
 		p_line_opening(li)
