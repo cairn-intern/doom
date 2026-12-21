@@ -31,6 +31,7 @@ fn test_raytrace_renders_the_level_and_sprites() {
 	for _ in 0 .. 30 {
 		netcmds[0] = TicCmd{}
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 	assert rt_render_level_frame()
 	assert rt_scene_valid
@@ -66,6 +67,7 @@ fn test_raytrace_upscales_2d_screens() {
 	g_exit_level()
 	netcmds[0] = TicCmd{}
 	loop_interface.run_tic(netcmds, playeringame)
+	gametic++
 	assert gamestate == .intermission
 	render_tick_frame()
 	assert rt_display_ready
@@ -82,6 +84,7 @@ fn test_raytrace_pause_menu_keeps_the_frozen_frame() {
 	for _ in 0 .. 5 {
 		netcmds[0] = TicCmd{}
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 	assert rt_render_level_frame()
 	rt_bg := rt_display_rgba().clone()
@@ -116,6 +119,7 @@ fn test_raytrace_temporal_accumulation_settles() {
 	for _ in 0 .. 5 {
 		netcmds[0] = TicCmd{}
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 	assert rt_render_level_frame()
 	early_a := rt_display_rgba().clone()
