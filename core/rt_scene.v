@@ -325,18 +325,20 @@ fn rt_sc_emit_flat_poly(mut sb RtSceneBuild, poly []RtPt, sec &Sector) {
 	for i in 1 .. poly.len - 1 {
 		p1 := poly[i]
 		p2 := poly[i + 1]
+		// Flat V runs along -y: the software renderer maps yfrac from
+		// -viewy (r_plane.v), so +y here would mirror flats north/south.
 		if fl >= 0 && cz > fz {
 			rt_sc_add_tri(mut sb, p0, p1, p2, fz, fz, fz,
-				[f32(p0.x) / 64.0, f32(p0.y) / 64.0]!,
-				[f32(p1.x) / 64.0, f32(p1.y) / 64.0]!,
-				[f32(p2.x) / 64.0, f32(p2.y) / 64.0]!,
+				[f32(p0.x) / 64.0, -f32(p0.y) / 64.0]!,
+				[f32(p1.x) / 64.0, -f32(p1.y) / 64.0]!,
+				[f32(p2.x) / 64.0, -f32(p2.y) / 64.0]!,
 				fl, light, 0.0, 0.0, 1.0, 1)
 		}
 		if cl >= 0 && cz > fz {
 			rt_sc_add_tri(mut sb, p0, p1, p2, cz, cz, cz,
-				[f32(p0.x) / 64.0, f32(p0.y) / 64.0]!,
-				[f32(p1.x) / 64.0, f32(p1.y) / 64.0]!,
-				[f32(p2.x) / 64.0, f32(p2.y) / 64.0]!,
+				[f32(p0.x) / 64.0, -f32(p0.y) / 64.0]!,
+				[f32(p1.x) / 64.0, -f32(p1.y) / 64.0]!,
+				[f32(p2.x) / 64.0, -f32(p2.y) / 64.0]!,
 				cl, light, 0.0, 0.0, -1.0, 1)
 		}
 	}
