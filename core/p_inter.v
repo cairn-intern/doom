@@ -542,7 +542,7 @@ pub fn p_damage_mobj(target &Mobj, inflictor &Mobj, source &Mobj, hurt int) {
 		sawing := source != nil && source.player != nil && source.player.readyweapon == .chainsaw
 		if inflictor != nil && target.flags & mf_noclip == 0 && !sawing {
 			mut ang := r_point_to_angle2(inflictor.x, inflictor.y, target.x, target.y)
-			mut thrust := Fixed(damage * (frac_unit >> 3) * 100 / target.info.mass)
+			mut thrust := Fixed(i32(damage) * i32(frac_unit >> 3) * i32(100) / i32(target.info.mass))
 			// make fall forwards sometimes
 			if damage < 40 && damage > target.health && target.z - inflictor.z > 64 * frac_unit
 				&& p_random() & 1 != 0 {
