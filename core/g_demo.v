@@ -34,7 +34,7 @@ pub fn g_record_demo(path string, skill int, episode int, mapnum int) {
 	// Replaces any new game already asked for.
 	set_game_action(.nothing)
 	demo_record_path = path
-	ep, mp := d_clamp_episode_map(logical_game_mission(), game_mode(), episode, mapnum)
+	ep, mp := d_clamp_episode_map(game_mission(), game_mode(), episode, mapnum)
 	g_init_new(skill, ep, mp)
 	g_begin_recording()
 	demorecording = true
