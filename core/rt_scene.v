@@ -150,7 +150,15 @@ fn rt_sc_wall_tex(mut sb RtSceneBuild, tex_num int) int {
 			px[o] = r
 			px[o + 1] = g
 			px[o + 2] = b
-			px[o + 3] = 255
+			// Alpha comes from the patch mask: pixels no patch drew are
+			// see-through (masked textures such as grates and railings).
+			// A texture with no mask data at all is fully opaque.
+			px[o + 3] = if wt.masks.len == 0 || (x < wt.masks.len && y < wt.masks[x].len
+				&& wt.masks[x][y] != 0) {
+				u8(255)
+			} else {
+				u8(0)
+			}
 		}
 	}
 	id := rt_sc_texture_id(mut sb, w, h, px, false)
@@ -539,10 +547,19 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 					int(side.bottomtexture), side, nx, ny, light)
 			}
 			if int(side.midtexture) >= 0 {
+				// A masked middle texture hangs in the opening between the
+				// two sectors: it spans max floor to min ceiling and is
+				// pegged from that opening, not the front sector alone.
 				th := f64(get_wall_texture(int(side.midtexture)).height)
-				ztop_tex := if (flags & line_dontpegbottom) != 0 { fl + th + roff } else { ce + roff }
-				rt_sc_add_wall_quad(mut sb, p1, p2, fl, ce, ztop_tex, int(side.midtexture),
-					side, nx, ny, light)
+				open_fl := if fl > ofl { fl } else { ofl }
+				open_ce := if ce < oce { ce } else { oce }
+				ztop_tex := if (flags & line_dontpegbottom) != 0 {
+					open_fl + th + roff
+				} else {
+					open_ce + roff
+				}
+				rt_sc_add_wall_quad(mut sb, p1, p2, open_fl, open_ce, ztop_tex,
+					int(side.midtexture), side, nx, ny, light)
 			}
 		}
 	}
