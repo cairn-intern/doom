@@ -416,7 +416,7 @@ pub fn g_ticker() {
 		hu_ticker()
 	}
 
-	gametic++
+	// gametic advances once per tic in try_run_tics, not here.
 	// Update positional audio using the console player's mobj when present.
 	if consoleplayer >= 0 && consoleplayer < players.len {
 		if voidptr(players[consoleplayer].mo) != unsafe { nil } {

@@ -27,7 +27,6 @@ fn game_tics(n int, buttons u8) {
 		netcmds[0] = TicCmd{}
 		netcmds[0].buttons = buttons
 		loop_interface.run_tic(netcmds, playeringame)
-		gametic++
 	}
 }
 
@@ -270,7 +269,6 @@ fn test_weapon_keys_and_automap() {
 	netcmds[0] = TicCmd{}
 	netcmds[0].buttons = u8(bt_change | (int(WeaponType.shotgun) << bt_weaponshift))
 	loop_interface.run_tic(netcmds, playeringame)
-	gametic++
 	game_tics(60, 0)
 	assert players[0].readyweapon == .shotgun
 
@@ -324,7 +322,6 @@ fn test_wandering_for_two_minutes() {
 			netcmds[0].buttons |= u8(bt_use)
 		}
 		loop_interface.run_tic(netcmds, playeringame)
-		gametic++
 		if i % 35 == 0 {
 			render_tick_frame()
 		}
