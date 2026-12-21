@@ -402,10 +402,13 @@ pub fn p_cross_special_line(line &Line, side int, thing &Mobj) {
 			once = false
 		}
 		125 {
-			// monster teleport
+			// monster teleport: only a thing allowed to trigger it
+			// consumes the special (Doom/crispy clear it in the branch)
 			if thing.player == unsafe { nil } {
 				ev_teleport(line, side, thing)
+				ln.special = 0
 			}
+			once = false
 		}
 		130 { ev_do_floor(line, .raise_floor_turbo) }
 		141 { ev_do_ceiling(line, .silent_crush_and_raise) }
