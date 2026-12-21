@@ -189,8 +189,7 @@ pub fn g_init_new(skill int, episode int, mapnum int) {
 }
 
 pub fn g_defered_init_new(skill int, episode int, mapnum int) {
-	mission := logical_game_mission()
-	ep, mp := d_clamp_episode_map(mission, game_mode(), episode, mapnum)
+	ep, mp := d_clamp_episode_map(game_mission(), game_mode(), episode, mapnum)
 	set_start_params(skill, ep, mp)
 	set_game_action(.newgame)
 }
