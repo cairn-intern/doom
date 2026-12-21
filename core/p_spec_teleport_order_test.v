@@ -26,6 +26,14 @@ fn test_teleport_picks_lowest_index_sector() {
 	ta.subsector = &Subsector{
 		sector: unsafe { &sectors[0] }
 	}
+	mut tc := &Mobj{
+		typ: .mt_teleportman
+		x:   1500 * frac_unit
+		y:   0
+	}
+	tc.subsector = &Subsector{
+		sector: unsafe { &sectors[0] }
+	}
 	mut tb := &Mobj{
 		typ: .mt_teleportman
 		x:   2000 * frac_unit
@@ -34,10 +42,13 @@ fn test_teleport_picks_lowest_index_sector() {
 	tb.subsector = &Subsector{
 		sector: unsafe { &sectors[1] }
 	}
-	sectors[0].thinglist = ta
+	// Within a sector, the thing list is prepended (reverse spawn order),
+	// while Doom scans the mobj think list in spawn order.
+	tc.snext = ta
+	sectors[0].thinglist = tc
 	sectors[1].thinglist = tb
-	// Spawn order is the reverse of sector order.
-	mobjs = [tb, ta]
+	// Spawn order: sector 1 first, then the two sector-0 teleportmen.
+	mobjs = [tb, ta, tc]
 	mut thing := &Mobj{
 		typ:    .mt_troop
 		x:      0

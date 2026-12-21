@@ -290,19 +290,20 @@ fn ev_teleport(line &Line, side int, thing &Mobj) bool {
 	if side == 1 {
 		return false
 	}
-	// Doom searches sectors in index order and takes the first
-	// teleportman in the lowest-index sector carrying the tag, not the
-	// first teleportman in spawn order.
+	// Doom searches sectors in index order and, in each matching sector,
+	// scans the mobj think list in spawn order for the first teleportman.
 	for i in 0 .. numsectors {
-		mut sector := unsafe { &sectors[i] }
+		sector := unsafe { &sectors[i] }
 		if sector.tag != line.tag {
 			continue
 		}
-		mut m := sector.thinglist
-		for m != unsafe { nil } {
+		for m in mobjs {
 			// not a teleportman
 			if m.removed || m.typ != .mt_teleportman {
-				m = m.snext
+				continue
+			}
+			// wrong sector
+			if m.subsector.sector != sector {
 				continue
 			}
 			oldx := thing.x
