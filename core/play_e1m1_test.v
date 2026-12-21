@@ -190,7 +190,7 @@ fn test_controller_moves_turns_and_fires() {
 	mut cmd := TicCmd{}
 	g_add_joystick(mut cmd)
 	assert cmd.forwardmove == joy_move_max
-	assert cmd.sidemove == joy_move_max
+	assert cmd.sidemove == joy_side_max
 	assert cmd.angleturn == -joy_turn_max
 	assert cmd.buttons == 3
 

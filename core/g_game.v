@@ -272,6 +272,37 @@ pub fn g_world_done() {
 	set_game_action(.worlddone)
 }
 
+// Doom's movement tables: forward and strafe speeds by run state, and
+// turn speeds where index 2 is the slow turn used while a turn is
+// first held (see slow_turn_tics).
+const forwardmove_speeds = [i8(25), i8(50)]
+const sidemove_speeds = [i8(24), i8(40)]
+const angleturn_speeds = [i16(640), i16(1280), i16(320)]
+const slow_turn_tics = 6
+
+__global turnheld = 0
+
+// The forward and strafe speeds for one tic.
+fn g_move_speeds(run bool) (i8, i8) {
+	idx := if run { 1 } else { 0 }
+	return forwardmove_speeds[idx], sidemove_speeds[idx]
+}
+
+// The turn speed for one tic. While a turn key is held, turnheld counts
+// up and the first tics turn slowly, as in Doom; releasing the key
+// resets the count.
+fn g_turn_speed(run bool, turning bool) i16 {
+	if !turning {
+		turnheld = 0
+		return angleturn_speeds[if run { 1 } else { 0 }]
+	}
+	turnheld++
+	if turnheld < slow_turn_tics {
+		return angleturn_speeds[2]
+	}
+	return angleturn_speeds[if run { 1 } else { 0 }]
+}
+
 pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 	if unsafe { cmd == 0 } {
 		return
@@ -302,12 +333,8 @@ pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 	// Standard Doom key layout:
 	// Left/Right = turn, Up/Down = forward/back
 	// Alt+Left/Right = strafe, Space = use, Ctrl = shoot
-	mut turn_speed := i16(1280)
-	mut forward_speed := i8(50)
-	if game_ctx.is_key_down(.left_shift) || game_ctx.is_key_down(.right_shift) {
-		turn_speed = 2560
-		forward_speed = 127
-	}
+	run := game_ctx.is_key_down(.left_shift) || game_ctx.is_key_down(.right_shift)
+	forward_speed, side_speed := g_move_speeds(run)
 
 	// Forward/backward
 	if game_ctx.is_key_down(.up) || game_ctx.is_key_down(.w) {
@@ -318,15 +345,17 @@ pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 
 	// Turn or strafe
 	strafe := game_ctx.is_key_down(.left_alt) || game_ctx.is_key_down(.right_alt)
+	turning := (game_ctx.is_key_down(.left) || game_ctx.is_key_down(.right)) && !strafe
+	turn_speed := g_turn_speed(run, turning)
 	if game_ctx.is_key_down(.left) {
 		if strafe {
-			cmd.sidemove = -forward_speed
+			cmd.sidemove = -side_speed
 		} else {
 			cmd.angleturn = turn_speed
 		}
 	} else if game_ctx.is_key_down(.right) {
 		if strafe {
-			cmd.sidemove = forward_speed
+			cmd.sidemove = side_speed
 		} else {
 			cmd.angleturn = -turn_speed
 		}
@@ -336,9 +365,9 @@ pub fn g_build_ticcmd(mut cmd &TicCmd, tic int) {
 
 	// WASD strafe
 	if game_ctx.is_key_down(.a) {
-		cmd.sidemove = -forward_speed
+		cmd.sidemove = -side_speed
 	} else if game_ctx.is_key_down(.d) {
-		cmd.sidemove = forward_speed
+		cmd.sidemove = side_speed
 	}
 
 	// Use (space) and attack (ctrl)
