@@ -28,6 +28,7 @@ fn run_tics(n int, forward i8, side i8, turn i16) {
 		netcmds[0].sidemove = side
 		netcmds[0].angleturn = turn
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 }
 
@@ -220,6 +221,7 @@ fn fire_tics(n int, held bool) {
 		netcmds[0] = TicCmd{}
 		netcmds[0].buttons = if held { u8(1) } else { u8(0) }
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 }
 

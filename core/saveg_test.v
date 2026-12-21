@@ -31,6 +31,7 @@ fn saveg_play(from int, n int) {
 			netcmds[0].buttons |= u8(bt_use)
 		}
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 	}
 }
 

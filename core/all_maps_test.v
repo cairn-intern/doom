@@ -17,6 +17,7 @@ fn all_maps_wander(secs int) {
 			netcmds[0].buttons |= u8(bt_use)
 		}
 		loop_interface.run_tic(netcmds, playeringame)
+		gametic++
 		if i % 35 == 0 {
 			render_tick_frame()
 		}

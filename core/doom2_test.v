@@ -28,6 +28,7 @@ fn doom2_test_tic(buttons u8) {
 	netcmds[0].buttons = buttons
 	d_handle_game_action()
 	loop_interface.run_tic(netcmds, playeringame)
+	gametic++
 }
 
 fn doom2_menu_key(key int) {
