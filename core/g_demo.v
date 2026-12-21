@@ -110,20 +110,33 @@ pub fn g_do_play_demo() {
 	skill := int(data[1])
 	episode := int(data[2])
 	mapnum := int(data[3])
-	deathmatch = int(data[4])
-	respawnparm = data[5] != 0
-	fastparm = data[6] != 0
-	nomonsters = data[7] != 0
-	consoleplayer = int(data[8])
+	// Validate the header into locals first: the globals are only
+	// replaced once the demo is known to be playable, so a malformed
+	// demo cannot leave an out-of-range consoleplayer behind for the
+	// next tic to index players[] with.
+	new_deathmatch := int(data[4])
+	new_respawnparm := data[5] != 0
+	new_fastparm := data[6] != 0
+	new_nomonsters := data[7] != 0
+	new_consoleplayer := int(data[8])
+	mut new_playeringame := []bool{len: 4}
 	for i in 0 .. 4 {
-		if i < playeringame.len {
-			playeringame[i] = data[9 + i] != 0
-		}
+		new_playeringame[i] = data[9 + i] != 0
 	}
-	if consoleplayer < 0 || consoleplayer >= 4 || !playeringame[consoleplayer] {
+	if new_consoleplayer < 0 || new_consoleplayer >= 4 || !new_playeringame[new_consoleplayer] {
 		println('cannot play demo ${defdemoname}: no console player')
 		demo_failed()
 		return
+	}
+	deathmatch = new_deathmatch
+	respawnparm = new_respawnparm
+	fastparm = new_fastparm
+	nomonsters = new_nomonsters
+	consoleplayer = new_consoleplayer
+	for i in 0 .. 4 {
+		if i < playeringame.len {
+			playeringame[i] = new_playeringame[i]
+		}
 	}
 	demobuffer = data.clone()
 	demo_pos = demo_header_size
