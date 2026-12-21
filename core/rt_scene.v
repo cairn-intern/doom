@@ -35,6 +35,9 @@ __global rt_scene_build = RtSceneBuild{}
 __global rt_scene_wad = ''
 __global rt_scene_generation = u64(0)
 
+// Triangle meta flag: the shader alpha-tests this surface's texels.
+const rt_sc_flag_masked = u32(2)
+
 
 fn rt_sc_w32(mut b []u8, off int, v u32) {
 	b[off] = u8(v & 0xff)
@@ -423,7 +426,7 @@ fn rt_sc_walk_node(mut sb RtSceneBuild, child u16, poly []RtPt) {
 	}
 }
 
-fn rt_sc_add_wall_quad(mut sb RtSceneBuild, p1 RtPt, p2 RtPt, zbot f64, ztop f64, z_top_tex f64, tex_num int, side &Side, nx f32, ny f32, light f32) {
+fn rt_sc_add_wall_quad(mut sb RtSceneBuild, p1 RtPt, p2 RtPt, zbot f64, ztop f64, z_top_tex f64, tex_num int, side &Side, nx f32, ny f32, light f32, masked bool) {
 	if ztop <= zbot || tex_num < 0 {
 		return
 	}
@@ -452,14 +455,15 @@ fn rt_sc_add_wall_quad(mut sb RtSceneBuild, p1 RtPt, p2 RtPt, zbot f64, ztop f64
 	zt := f32(ztop)
 	a := p1
 	b := p2
+	flags := if masked { rt_sc_flag_masked } else { u32(0) }
 	// Triangle A-B-C (bottom-left, bottom-right, top-right)
 	rt_sc_add_tri(mut sb, a, b, b, zb, zb, zt,
 		[u0, v1]!, [u1, v1]!, [u1, v0]!,
-		tid, light, nx, ny, 0.0, 0)
+		tid, light, nx, ny, 0.0, flags)
 	// Triangle A-C-D
 	rt_sc_add_tri(mut sb, a, b, a, zb, zt, zt,
 		[u0, v1]!, [u1, v0]!, [u0, v0]!,
-		tid, light, nx, ny, 0.0, 0)
+		tid, light, nx, ny, 0.0, flags)
 }
 
 fn f64_sqrt_rt(v f64) f64 {
@@ -536,7 +540,7 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 					th := f64(get_wall_texture(mid_tex).height)
 					ztop_tex := if (flags & line_dontpegbottom) != 0 { fl + th + roff } else { ce + roff }
 					rt_sc_add_wall_quad(mut sb, p1, p2, fl, ce, ztop_tex, mid_tex,
-						side, nx, ny, light)
+						side, nx, ny, light, false)
 				}
 				continue
 			}
@@ -546,12 +550,12 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 				th := f64(get_wall_texture(top_tex).height)
 				ztop_tex := if (flags & line_dontpegtop) != 0 { ce + roff } else { oce + th + roff }
 				rt_sc_add_wall_quad(mut sb, p1, p2, oce, ce, ztop_tex, top_tex, side,
-					nx, ny, light)
+					nx, ny, light, false)
 			}
 			if fl < ofl && bot_tex >= 0 {
 				ztop_tex := if (flags & line_dontpegbottom) != 0 { ce + roff } else { ofl + roff }
 				rt_sc_add_wall_quad(mut sb, p1, p2, fl, ofl, ztop_tex, bot_tex, side,
-					nx, ny, light)
+					nx, ny, light, false)
 			}
 			if mid_tex >= 0 {
 				// A masked middle texture hangs in the opening between the
@@ -566,7 +570,7 @@ fn rt_sc_build_walls(mut sb RtSceneBuild) {
 					open_ce + roff
 				}
 				rt_sc_add_wall_quad(mut sb, p1, p2, open_fl, open_ce, ztop_tex, mid_tex, side,
-					nx, ny, light)
+					nx, ny, light, true)
 			}
 		}
 	}

@@ -117,4 +117,11 @@ fn test_rt_masked_midtexture_spans_the_opening() {
 	// full 0..128.
 	assert zmin == 32.0, 'quad bottom should be the higher floor 32, got ${zmin}'
 	assert zmax == 96.0, 'quad top should be the lower ceiling 96, got ${zmax}'
+	// Both midtexture triangles carry the masked flag the shader alpha-tests.
+	assert sb.meta.len == 96, 'expected two wall triangles, got ${sb.meta.len / 48}'
+	for o in [44, 48 + 44] {
+		flags := u32(sb.meta[o]) | (u32(sb.meta[o + 1]) << 8) | (u32(sb.meta[o + 2]) << 16)
+			| (u32(sb.meta[o + 3]) << 24)
+		assert (flags & rt_sc_flag_masked) != 0, 'midtexture triangle should be masked, flags=${flags}'
+	}
 }
